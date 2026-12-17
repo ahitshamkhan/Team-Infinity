@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CircleAlert, Inbox, WifiOff, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/money";
+import { AvatarImage } from "./avatar-image";
 
 /* Team Infinity design: white 22px cards, soft shadows, pastel icon badges. */
 
@@ -35,7 +36,15 @@ export function IconBadge({
   );
 }
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+export function Avatar({
+  name,
+  size = 40,
+  src,
+}: {
+  name: string;
+  size?: number;
+  src?: string | null;
+}) {
   const tones: Tone[] = ["green", "blue", "orange", "amber", "grey"];
   const tone =
     tones[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % tones.length];
@@ -48,14 +57,14 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full font-extrabold ${toneClass[tone]}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full font-extrabold ${toneClass[tone]}`}
       style={{
         width: size,
         height: size,
         fontSize: Math.max(11, Math.round(size / 3)),
       }}
     >
-      {initials}
+      {src ? <AvatarImage src={src} fallback={initials} /> : initials}
     </span>
   );
 }

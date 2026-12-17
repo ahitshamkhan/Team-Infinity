@@ -66,7 +66,7 @@ export function MemberTable({
                 className="flex items-center gap-3 text-[15px] font-bold text-foreground after:absolute after:inset-0"
                 href={href(`/members/${m.id}`)}
               >
-                <Avatar name={m.name} size={42} />
+                <Avatar name={m.name} size={42} src={m.avatar_url} />
                 <span className="min-w-0 break-words">{m.name}</span>
               </Link>
             </td>
@@ -194,7 +194,7 @@ export function GroupTable({
                     title={m.name}
                     className="-ml-2 flex rounded-full ring-[3px] ring-card"
                   >
-                    <Avatar name={m.name} size={32} />
+                    <Avatar name={m.name} size={32} src={m.avatar_url} />
                   </span>
                 ))}
             </div>

@@ -123,7 +123,7 @@ export function PortalShell({
   );
   const userCard = (
     <div className="flex items-center gap-3 rounded-[20px] bg-background p-3.5">
-      <Avatar name={profile.name} size={42} />
+      <Avatar name={profile.name} size={42} src={profile.avatar_url} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-extrabold">{profile.name}</p>
         <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
@@ -204,7 +204,7 @@ export function PortalShell({
                 {preview ? " · preview" : ""}
               </span>
             </span>
-            <Avatar name={profile.name} size={46} />
+            <Avatar name={profile.name} size={46} src={profile.avatar_url} />
             <span className="sr-only">My account</span>
           </Link>
         </header>

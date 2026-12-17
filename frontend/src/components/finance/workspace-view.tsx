@@ -193,7 +193,7 @@ export function WorkspaceView({
                 title={m.name}
                 className="-ml-2 flex rounded-full ring-[3px] ring-card"
               >
-                <Avatar name={m.name} size={32} />
+                <Avatar name={m.name} size={32} src={m.avatar_url} />
               </span>
             ))}
             {others > 0 && (
@@ -267,7 +267,15 @@ export function WorkspaceView({
       ) : (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <IconBadge icon={Heart} />
+            {(mine.avatar_url ?? profile.avatar_url) ? (
+              <Avatar
+                name={mine.name}
+                size={48}
+                src={mine.avatar_url ?? profile.avatar_url}
+              />
+            ) : (
+              <IconBadge icon={Heart} />
+            )}
             <Badge tone="success">{mine.current_group.name}</Badge>
           </div>
           <h2 className="mt-[18px] text-[13px] font-semibold text-muted-foreground">
@@ -450,7 +458,10 @@ export function WorkspaceView({
                 </Link>
               }
             >
-              <ActivityTimeline rows={data.transactions.items.slice(0, 5)} />
+              <ActivityTimeline
+                rows={data.transactions.items.slice(0, 5)}
+                members={data.members}
+              />
             </Panel>
           </div>
           <Panel
@@ -567,7 +578,7 @@ export function WorkspaceView({
           <>
             <Panel title="Member contribution" className="mb-5">
               <div className="flex flex-col items-center gap-3 px-6 pb-6 text-center">
-                <Avatar name={member.name} size={96} />
+                <Avatar name={member.name} size={96} src={member.avatar_url} />
                 <p className="text-2xl font-extrabold break-words">
                   {member.name}
                 </p>
@@ -694,7 +705,7 @@ export function WorkspaceView({
                           href={href(`/members/${m.id}`)}
                           className="flex min-h-11 flex-wrap items-center gap-3 rounded-2xl p-2.5 hover:bg-[#f7faf8]"
                         >
-                          <Avatar name={m.name} size={42} />
+                          <Avatar name={m.name} size={42} src={m.avatar_url} />
                           <span className="min-w-0 flex-1 text-[15px] font-bold break-words">
                             {m.name}
                           </span>
@@ -837,7 +848,11 @@ export function WorkspaceView({
         </Panel>
       )}
       {screen === "account" && (
-        <AccountPanel profile={profile} preview={preview} />
+        <AccountPanel
+          profile={profile}
+          preview={preview}
+          onRefresh={onRefresh}
+        />
       )}
       {admin && correction && (
         <CorrectionDialog

@@ -101,7 +101,11 @@ export async function endpoint(
       sessionId = token.sid;
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-      if (!validateOrigin(request) || !validateContentType(request))
+      if (
+        !validateOrigin(request) ||
+        ((request.method !== "DELETE" || request.headers.has("content-type")) &&
+          !validateContentType(request))
+      )
         throw AppError.forbidden("Invalid request origin or content type.");
       const header = request.headers.get("x-csrf-token") ?? "";
       const saved = request.cookies.get(cookie.csrfCookieName())?.value ?? "";

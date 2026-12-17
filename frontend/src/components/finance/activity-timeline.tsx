@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Ban, Clock } from "lucide-react";
-import type { TransactionView } from "@/lib/contracts";
+import type { MemberView, TransactionView } from "@/lib/contracts";
 import { displayDate, money } from "@/lib/money";
-import { Badge, EmptyState, IconBadge } from "./primitives";
+import { Avatar, Badge, EmptyState, IconBadge } from "./primitives";
 
 /** Entry time, shown only when the record was made on its business date. */
 function entryTime(row: TransactionView) {
@@ -22,7 +22,13 @@ function entryTime(row: TransactionView) {
 }
 
 /** Vertical timeline of recent records (design: "Recent activity"). */
-export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
+export function ActivityTimeline({
+  rows,
+  members,
+}: {
+  rows: TransactionView[];
+  members?: MemberView[];
+}) {
   if (!rows.length)
     return (
       <EmptyState
@@ -31,11 +37,15 @@ export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
         description="Deposits and expenses will appear here as a timeline."
       />
     );
+  const memberById = new Map(members?.map((m) => [m.id, m]) ?? []);
   return (
     <ol className="px-6 pb-4">
       {rows.map((row, i) => {
         const voided = row.status !== "active";
         const deposit = row.kind === "deposit";
+        const member = row.member_id
+          ? memberById.get(row.member_id)
+          : undefined;
         const who =
           row.member_name_snapshot ||
           (row.expense_category === "collective"
@@ -54,11 +64,15 @@ export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
                 className="absolute top-[52px] -bottom-1.5 left-[21px] w-0.5 bg-[#edf0ee]"
               />
             )}
-            <IconBadge
-              icon={voided ? Ban : deposit ? ArrowDownLeft : ArrowUpRight}
-              tone={voided ? "grey" : deposit ? "green" : "orange"}
-              size={44}
-            />
+            {!voided && member?.avatar_url ? (
+              <Avatar name={member.name} size={44} src={member.avatar_url} />
+            ) : (
+              <IconBadge
+                icon={voided ? Ban : deposit ? ArrowDownLeft : ArrowUpRight}
+                tone={voided ? "grey" : deposit ? "green" : "orange"}
+                size={44}
+              />
+            )}
             <div className="min-w-0 flex-1 pt-[3px]">
               <p className="text-[15px] font-bold break-words">
                 {deposit ? `${who} deposited` : row.title || "Expense"}

@@ -1,4 +1,5 @@
 import "server-only";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   type Context,
@@ -27,11 +28,64 @@ function challenge(flow: string) {
   response.cookies.set(flowCookie(flow));
   return response;
 }
+function matchesIfNoneMatch(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  const trimmed = header.trim();
+  if (trimmed === "*") return true;
+  return trimmed
+    .split(",")
+    .map((part) => part.trim().replace(/^W\//, ""))
+    .includes(etag);
+}
 export async function authApi(c: Context, path: string) {
   const method = c.request.method;
   if (method === "GET" && path === "auth/csrf") return csrfResponse(c);
   if (method === "GET" && path === "auth/me")
     return json(identity.selfView(await authorized(c, "self")));
+  if (method === "GET") {
+    const avatarMatch = /^avatars\/([^/]+)$/.exec(path);
+    if (avatarMatch) {
+      await authorized(c, "member");
+      const userId = uuid.parse(avatarMatch[1]);
+      const avatar = await identity.getAvatar(userId);
+      const etag = `"v${avatar.version}"`;
+      const headers = {
+        "Content-Type": avatar.mime,
+        "Cache-Control": "private, max-age=300",
+        ETag: etag,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+        "Content-Disposition": "inline",
+      };
+      if (matchesIfNoneMatch(c.request.headers.get("if-none-match"), etag)) {
+        return new NextResponse(null, { status: 304, headers });
+      }
+      return new NextResponse(new Uint8Array(avatar.bytes), {
+        status: 200,
+        headers,
+      });
+    }
+  }
+  if (method === "PUT" && path === "me/avatar") {
+    const a = await authorized(c, "member");
+    const input = await body(
+      c,
+      z
+        .object({
+          image: z.string().min(1).max(450_000),
+          mime: z.enum(identity.ALLOWED_AVATAR_MIMES),
+        })
+        .strict(),
+    );
+    return json(
+      await identity.upsertAvatar(a.session.id, input, c.ip, c.requestId),
+    );
+  }
+  if (method === "DELETE" && path === "me/avatar") {
+    const a = await authorized(c, "member");
+    await identity.deleteAvatar(a.session.id, c.ip, c.requestId);
+    return noContent();
+  }
   if (method === "POST") {
     switch (path) {
       case "auth/register":

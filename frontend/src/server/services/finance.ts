@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Prisma, type Transaction } from "../../generated/prisma/client";
 import { mutate, type Tx } from "../db/mutation";
 import { AppError } from "../errors/app-error";
-import { audit, authority } from "./identity";
+import { audit, authority, avatarUrl } from "./identity";
 
 export const amountSchema = z
   .string()
@@ -128,16 +128,16 @@ export async function summary(tx: Tx) {
     group_count: await tx.group.count(),
   };
 }
-export async function memberView(tx: Tx, id: string) {
-  const member = await tx.member.findUnique({
-    where: { id },
-    include: { group: true },
-  });
-  if (!member) throw AppError.notFound();
-  const total = await tx.transaction.aggregate({
-    where: { kind: "deposit", status: "active", memberId: id },
-    _sum: { amount: true },
-  });
+type MemberWithAvatarAndGroup = Prisma.MemberGetPayload<{
+  include: {
+    group: true;
+    user: { select: { id: true; avatar: { select: { version: true } } } };
+  };
+}>;
+function toMemberView(
+  member: MemberWithAvatarAndGroup,
+  contribution: Prisma.Decimal,
+) {
   return {
     id: member.id,
     name: member.name,
@@ -146,9 +146,58 @@ export async function memberView(tx: Tx, id: string) {
       code: member.group.code,
       name: member.group.name,
     },
-    contribution: (total._sum.amount ?? new Prisma.Decimal(0)).toFixed(2),
+    contribution: contribution.toFixed(2),
+    avatar_url: avatarUrl(member.user?.id, member.user?.avatar?.version),
     version: member.version,
   };
+}
+export async function memberView(tx: Tx, id: string) {
+  const member = await tx.member.findUnique({
+    where: { id },
+    include: {
+      group: true,
+      user: { select: { id: true, avatar: { select: { version: true } } } },
+    },
+  });
+  if (!member) throw AppError.notFound();
+  const total = await tx.transaction.aggregate({
+    where: { kind: "deposit", status: "active", memberId: id },
+    _sum: { amount: true },
+  });
+  return toMemberView(member, total._sum.amount ?? new Prisma.Decimal(0));
+}
+export async function memberViews(
+  tx: Tx,
+  where: Prisma.MemberWhereInput,
+  skip: number,
+  take: number,
+) {
+  const members = await tx.member.findMany({
+    where,
+    include: {
+      group: true,
+      user: { select: { id: true, avatar: { select: { version: true } } } },
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    skip,
+    take,
+  });
+  if (members.length === 0) return [];
+  const sums = await tx.transaction.groupBy({
+    by: ["memberId"],
+    where: {
+      kind: "deposit",
+      status: "active",
+      memberId: { in: members.map((m) => m.id) },
+    },
+    _sum: { amount: true },
+  });
+  const totals = new Map(
+    sums.map((s) => [s.memberId, s._sum.amount ?? new Prisma.Decimal(0)]),
+  );
+  return members.map((member) =>
+    toMemberView(member, totals.get(member.id) ?? new Prisma.Decimal(0)),
+  );
 }
 export async function groupView(tx: Tx, id: string) {
   const group = await tx.group.findUnique({

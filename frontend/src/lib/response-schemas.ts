@@ -18,6 +18,7 @@ const member = z
     name: z.string(),
     current_group: group.pick({ id: true, code: true, name: true }),
     contribution: amount,
+    avatar_url: z.string().nullable(),
     version: z.number().int(),
   })
   .strict();
@@ -35,6 +36,7 @@ const self = z
       "suspended",
     ]),
     member_id: id.nullable(),
+    avatar_url: z.string().nullable(),
     session_kind: z.enum(["full", "status"]),
     session_expires_at: z.string(),
   })
@@ -176,6 +178,13 @@ export function parseResponse(
       .strict();
   else if (method === "PATCH" && route.startsWith("/admin/groups/"))
     schema = group.pick({ id: true, code: true, name: true, version: true });
+  else if (method === "PUT" && route === "/me/avatar")
+    schema = z
+      .object({
+        avatar_url: z.string().nullable(),
+        version: z.number().int(),
+      })
+      .strict();
   if (!schema) throw new Error("No response contract for this operation.");
   return schema.parse(value);
 }

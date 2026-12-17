@@ -95,4 +95,8 @@ export const RATE_LIMITS = {
     account: { prefix: "recv:acct", maxCount: 3, windowSeconds: 3600 },
     ip: { prefix: "recv:ip", maxCount: 10, windowSeconds: 3600 },
   },
+  avatarWrite: {
+    account: { prefix: "avatar:acct", maxCount: 15, windowSeconds: 900 },
+    ip: { prefix: "avatar:ip", maxCount: 30, windowSeconds: 900 },
+  },
 } as const;
