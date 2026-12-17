@@ -1,12 +1,34 @@
 "use client";
 import { useId, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowDown,
+  Ban,
+  CircleAlert,
+  LoaderCircle,
+  Pencil,
+  ReceiptText,
+} from "lucide-react";
 import type { GroupView, MemberView, TransactionView } from "@/lib/contracts";
 import { api, ApiError } from "@/lib/api";
 import { businessToday } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Panel } from "./primitives";
+import { Field, IconBadge } from "./primitives";
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 rounded-2xl bg-soft-red p-3.5 text-sm font-semibold text-soft-red-ink"
+    >
+      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
+  );
+}
+function Spinner() {
+  return <LoaderCircle aria-hidden className="animate-spin" />;
+}
 export type WriteAttempt = {
   key: string | null;
   body: string;
@@ -179,82 +201,89 @@ export function FinancialForm({
       onBusyChange?.(false);
     }
   }
+  const amountError =
+    error.startsWith("Enter a positive PKR amount") ||
+    error.startsWith("The amount cannot exceed");
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form onSubmit={submit}>
       <fieldset disabled={busy} className="contents">
-        <p className="rounded-2xl bg-background p-4 text-sm leading-6 text-muted-foreground">
-          {kind === "deposit"
-            ? "Confirm receipt in your external bank or payment account before recording a deposit."
-            : "Verify the expense evidence externally. Expenses reduce the collective fund, not individual contributions."}
-        </p>
-        {kind === "expense" && (
-          <Field id={fieldId("title")} label="Expense title">
-            <Input
-              id={fieldId("title")}
-              name="title"
-              required
-              maxLength={160}
-              defaultValue={original?.title || ""}
-            />
-          </Field>
-        )}
-        {kind === "deposit" ? (
-          <Field id={fieldId("member_id")} label="Depositing member">
-            <MemberSelect
-              id={fieldId("member_id")}
-              members={members}
-              defaultValue={original?.member_id || ""}
-            />
-          </Field>
-        ) : (
-          <>
-            <Field id={fieldId("category")} label="Expense attribution">
-              <Select
-                id={fieldId("category")}
-                value={category}
-                onChange={(e) =>
-                  setCategory(
-                    e.target.value === "collective" ? "collective" : "group",
-                  )
-                }
-              >
-                <option value="group">Technical group</option>
-                <option value="collective">Collective expense</option>
-              </Select>
+        <div className="grid items-start gap-5 sm:grid-cols-2 [&>*]:min-w-0">
+          <p className="text-sm leading-6 text-muted-foreground sm:col-span-2">
+            {kind === "deposit"
+              ? "Confirm receipt in your external bank or payment account before recording a deposit."
+              : "Verify the expense evidence externally. Expenses reduce the collective fund, not individual contributions."}
+          </p>
+          {kind === "expense" && (
+            <Field id={fieldId("title")} label="Expense title">
+              <Input
+                id={fieldId("title")}
+                name="title"
+                required
+                maxLength={160}
+                defaultValue={original?.title || ""}
+              />
             </Field>
-            {category === "group" && (
-              <Field id={fieldId("group_id")} label="Relevant group">
-                <Select
-                  id={fieldId("group_id")}
-                  name="group_id"
-                  required
-                  defaultValue={original?.group_id || ""}
-                >
-                  <option value="">Select a group</option>
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.code} · {g.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-            <Field
-              id={fieldId("member_id")}
-              label="Associated member (optional)"
-              hint="Context only. This does not allocate expenses to the member."
-            >
+          )}
+          {kind === "deposit" ? (
+            <Field id={fieldId("member_id")} label="Depositing member">
               <MemberSelect
                 id={fieldId("member_id")}
                 members={members}
-                optional
                 defaultValue={original?.member_id || ""}
               />
             </Field>
-          </>
-        )}
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field id={fieldId("amount")} label="Amount (PKR)">
+          ) : (
+            <>
+              <Field id={fieldId("category")} label="Expense attribution">
+                <Select
+                  id={fieldId("category")}
+                  value={category}
+                  onChange={(e) =>
+                    setCategory(
+                      e.target.value === "collective" ? "collective" : "group",
+                    )
+                  }
+                >
+                  <option value="group">Technical group</option>
+                  <option value="collective">Collective expense</option>
+                </Select>
+              </Field>
+              {category === "group" && (
+                <Field id={fieldId("group_id")} label="Relevant group">
+                  <Select
+                    id={fieldId("group_id")}
+                    name="group_id"
+                    required
+                    defaultValue={original?.group_id || ""}
+                  >
+                    <option value="">Select a group</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.code} · {g.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              <Field
+                id={fieldId("member_id")}
+                label="Associated member (optional)"
+                hint="Context only. This does not allocate expenses to the member."
+              >
+                <MemberSelect
+                  id={fieldId("member_id")}
+                  members={members}
+                  optional
+                  defaultValue={original?.member_id || ""}
+                />
+              </Field>
+            </>
+          )}
+          <Field
+            id={fieldId("amount")}
+            label="Amount (PKR)"
+            error={amountError ? error : undefined}
+          >
             <Input
               id={fieldId("amount")}
               name="amount"
@@ -263,6 +292,7 @@ export function FinancialForm({
               required
               pattern="[0-9]+(\.[0-9]{1,2})?"
               defaultValue={original?.amount}
+              aria-invalid={amountError || undefined}
             />
           </Field>
           <Field
@@ -277,41 +307,50 @@ export function FinancialForm({
               defaultValue={original?.business_date || businessToday()}
             />
           </Field>
+          <div className="sm:col-span-2">
+            <Field id={fieldId("description")} label="Description">
+              <Textarea
+                id={fieldId("description")}
+                name="description"
+                required
+                maxLength={1000}
+                defaultValue={original?.description}
+              />
+            </Field>
+          </div>
+          <p className="text-xs leading-5 text-muted-foreground sm:col-span-2">
+            The secure service supplies the transaction identifier,
+            administrator, creation timestamp and historical attribution. Date
+            and correction policies are validated by the backend.
+          </p>
+          {error && !amountError && (
+            <div className="sm:col-span-2">
+              <ErrorBanner message={error} />
+            </div>
+          )}
+          {success && (
+            <p
+              role="status"
+              className="rounded-2xl bg-soft-green p-3.5 text-sm font-semibold text-brand-ink sm:col-span-2"
+            >
+              {success}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2.5 sm:col-span-2">
+            <Button
+              type="submit"
+              disabled={busy}
+              className="max-w-full py-2 whitespace-normal"
+            >
+              {busy && <Spinner />}
+              {busy
+                ? "Submitting…"
+                : mode === "replace"
+                  ? "Void original & save replacement"
+                  : `Record ${kind}`}
+            </Button>
+          </div>
         </div>
-        <Field id={fieldId("description")} label="Description">
-          <Textarea
-            id={fieldId("description")}
-            name="description"
-            required
-            maxLength={1000}
-            defaultValue={original?.description}
-          />
-        </Field>
-        <p className="text-xs leading-5 text-muted-foreground">
-          The secure service supplies the transaction identifier, administrator,
-          creation timestamp and historical attribution. Date and correction
-          policies are validated by the backend.
-        </p>
-        {error && (
-          <p
-            role="alert"
-            className="flex gap-2 rounded-2xl bg-soft-red p-3.5 text-sm font-semibold text-soft-red-ink"
-          >
-            {error}
-          </p>
-        )}
-        {success && (
-          <p role="status" className="text-sm text-primary">
-            {success}
-          </p>
-        )}
-        <Button type="submit" disabled={busy}>
-          {busy
-            ? "Submitting…"
-            : mode === "replace"
-              ? "Void original & save replacement"
-              : `Record ${kind}`}
-        </Button>
       </fieldset>
     </form>
   );
@@ -386,6 +425,10 @@ export function CorrectionDialog({
       description="The original stays in history. A correction requires a reason and an administrator audit record."
     >
       <div className="grid gap-5">
+        <IconBadge
+          icon={mode === "void" ? Ban : Pencil}
+          tone={mode === "void" ? "red" : "blue"}
+        />
         <Field id="correction-mode" label="Correction method">
           <Select
             disabled={busy}
@@ -437,18 +480,17 @@ export function CorrectionDialog({
               Voiding excludes this record from active totals. It does not
               delete the original.
             </p>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button
-              variant="destructive"
-              type="submit"
-              disabled={busy || reason.trim().length < 5}
-            >
-              {busy ? "Submitting…" : "Confirm void"}
-            </Button>
+            {error && <ErrorBanner message={error} />}
+            <div className="flex justify-end">
+              <Button
+                variant="destructive"
+                type="submit"
+                disabled={busy || reason.trim().length < 5}
+              >
+                {busy && <Spinner />}
+                {busy ? "Submitting…" : "Confirm void"}
+              </Button>
+            </div>
           </form>
         )}
       </div>
@@ -456,17 +498,19 @@ export function CorrectionDialog({
   );
 }
 export function FinancialFormPanel(props: Parameters<typeof FinancialForm>[0]) {
+  const deposit = props.kind === "deposit";
   return (
-    <Panel
-      title={
-        props.kind === "deposit"
-          ? "Record a verified deposit"
-          : "Record a verified expense"
-      }
-    >
-      <div className="p-5 sm:p-6">
-        <FinancialForm {...props} />
+    <section className="ti-card min-w-0 p-5 sm:p-7">
+      <div className="mb-4 flex items-center gap-4">
+        <IconBadge
+          icon={deposit ? ArrowDown : ReceiptText}
+          tone={deposit ? "green" : "orange"}
+        />
+        <h2 className="min-w-0 text-xl font-extrabold tracking-tight">
+          {deposit ? "Record a verified deposit" : "Record a verified expense"}
+        </h2>
       </div>
-    </Panel>
+      <FinancialForm {...props} />
+    </section>
   );
 }

@@ -1,10 +1,28 @@
 "use client";
 import { useState } from "react";
+import {
+  ArrowDown,
+  Ban,
+  CircleCheck,
+  Database,
+  History,
+  LogIn,
+  MailCheck,
+  Pencil,
+  ReceiptText,
+  RotateCcw,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+  type LucideIcon,
+} from "lucide-react";
 import type { AuditView, RegistrationView } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Badge, EmptyState } from "./primitives";
+import { Avatar, Badge, EmptyState, IconBadge, type Tone } from "./primitives";
 import type { AdminAction } from "./admin-dialogs";
+const dangerOutline =
+  "border-destructive/40 text-destructive hover:bg-soft-red";
 export function ApprovalTable({
   rows,
   onAction,
@@ -15,6 +33,7 @@ export function ApprovalTable({
   if (!rows.length)
     return (
       <EmptyState
+        icon={CircleCheck}
         title="No applications in this view"
         description="Verified applications awaiting review will appear here."
       />
@@ -42,14 +61,39 @@ export function ApprovalTable({
           {rows.map((r) => (
             <tr key={r.id}>
               <td className="min-w-56 px-[22px] py-3.5">
-                <p className="font-medium">{r.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{r.email}</p>
+                <div className="flex items-center gap-3.5">
+                  <Avatar name={r.name} size={44} />
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-extrabold">{r.name}</p>
+                    <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">
+                      {r.email}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                      <time dateTime={r.created_at}>
+                        {new Date(r.created_at).toLocaleDateString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          timeZone: "Asia/Karachi",
+                        })}
+                      </time>
+                    </p>
+                  </div>
+                </div>
               </td>
               <td className="px-[22px] py-3.5">
                 {r.email_verified_at ? "Email verified" : "Not verified"}
               </td>
               <td className="px-[22px] py-3.5">
-                <Badge tone={r.status === "approved" ? "success" : "neutral"}>
+                <Badge
+                  tone={
+                    r.status === "approved"
+                      ? "success"
+                      : r.status === "pending"
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
                   {r.status}
                 </Badge>
               </td>
@@ -65,6 +109,7 @@ export function ApprovalTable({
                       </Button>
                       <Button
                         variant="outline"
+                        className={dangerOutline}
                         onClick={() => onAction({ kind: "reject", record: r })}
                       >
                         Reject
@@ -74,6 +119,7 @@ export function ApprovalTable({
                   {r.status === "approved" && (
                     <Button
                       variant="outline"
+                      className={dangerOutline}
                       onClick={() => onAction({ kind: "suspend", record: r })}
                     >
                       Suspend
@@ -205,7 +251,17 @@ function formatAuditValue(key: string, value: unknown): string {
   return JSON.stringify(value);
 }
 
-function SnapshotCard({ data }: { data: Record<string, unknown> }) {
+function SnapshotCard({
+  data,
+  other,
+  side,
+}: {
+  data: Record<string, unknown>;
+  other: Record<string, unknown> | null;
+  side: "before" | "after";
+}) {
+  const changed = (key: string) =>
+    other !== null && JSON.stringify(data[key]) !== JSON.stringify(other[key]);
   const entries = Object.entries(data).filter(
     ([key, val]) =>
       !TECHNICAL_KEYS.has(key) && val !== null && val !== undefined,
@@ -223,11 +279,15 @@ function SnapshotCard({ data }: { data: Record<string, unknown> }) {
             {formatFieldLabel(key)}
           </dt>
           <dd
-            className={
-              key === "amount"
-                ? "text-sm font-semibold text-foreground"
-                : "break-words text-sm text-foreground"
-            }
+            className={`min-w-0 text-sm break-words ${
+              key === "amount" ? "font-semibold" : ""
+            } ${
+              side === "before" && changed(key)
+                ? "text-soft-red-ink line-through"
+                : side === "after" && (other === null || changed(key))
+                  ? "font-semibold text-brand-ink"
+                  : "text-foreground"
+            }`}
           >
             {formatAuditValue(key, val)}
           </dd>
@@ -281,14 +341,14 @@ export function AuditDiff({ row }: { row: AuditView }) {
       {beforeObj && (
         <div>
           <h3 className="mb-2 text-sm font-semibold">Before</h3>
-          <SnapshotCard data={beforeObj} />
+          <SnapshotCard data={beforeObj} other={afterObj} side="before" />
         </div>
       )}
 
       {afterObj ? (
         <div>
           <h3 className="mb-2 text-sm font-semibold">After</h3>
-          <SnapshotCard data={afterObj} />
+          <SnapshotCard data={afterObj} other={beforeObj} side="after" />
         </div>
       ) : (
         <div>
@@ -305,11 +365,11 @@ export function AuditDiff({ row }: { row: AuditView }) {
         </summary>
         <div className="mt-3 grid gap-3">
           {row.before_values !== null && (
-            <pre className="max-h-48 overflow-auto rounded-xl bg-background p-3 text-[11px]">
+            <pre className="max-h-48 overflow-auto rounded-xl bg-card p-3 text-[11px]">
               {JSON.stringify(row.before_values, null, 2)}
             </pre>
           )}
-          <pre className="max-h-48 overflow-auto rounded-xl bg-background p-3 text-[11px]">
+          <pre className="max-h-48 overflow-auto rounded-xl bg-card p-3 text-[11px]">
             {JSON.stringify(row.after_values, null, 2)}
           </pre>
         </div>
@@ -317,48 +377,57 @@ export function AuditDiff({ row }: { row: AuditView }) {
     </div>
   );
 }
+const OPERATION_BADGES: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  "deposit.create": { icon: ArrowDown, tone: "green" },
+  "expense.create": { icon: ReceiptText, tone: "orange" },
+  "transaction.void": { icon: Ban, tone: "red" },
+  "transaction.replace": { icon: Pencil, tone: "blue" },
+  "user.approve": { icon: UserCheck, tone: "green" },
+  "user.reject": { icon: UserX, tone: "red" },
+  "user.suspend": { icon: Ban, tone: "red" },
+  "user.restore": { icon: RotateCcw, tone: "green" },
+  "admin.bootstrap": { icon: ShieldCheck, tone: "blue" },
+  "admin.login": { icon: LogIn, tone: "grey" },
+  "registration.verify": { icon: MailCheck, tone: "green" },
+  "roster.import": { icon: Database, tone: "blue" },
+  "admins.provision": { icon: ShieldCheck, tone: "blue" },
+};
 export function AuditTable({ rows }: { rows: AuditView[] }) {
   const [detail, setDetail] = useState<AuditView | null>(null);
   if (!rows.length) return <EmptyState title="No audit events found" />;
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Administrator audit events</caption>
-          <thead>
-            <tr>
-              {["Operation", "Actor", "Time (UTC)", "Entity", "Details"].map(
-                (h) => (
-                  <th
-                    key={h}
-                    scope="col"
-                    className="h-12 px-[22px] text-[12px] font-extrabold tracking-[0.04em] whitespace-nowrap text-faint uppercase"
-                  >
-                    {h}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody className="[&>tr]:border-t [&>tr]:border-[#eff2f0] [&>tr:hover]:bg-[#f7faf8]">
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td className="px-[22px] py-3.5 font-medium">{r.operation}</td>
-                <td className="min-w-40 px-[22px] py-3.5">{r.actor_label}</td>
-                <td className="whitespace-nowrap px-[22px] py-3.5 text-muted-foreground">
-                  {r.occurred_at.replace("T", " ").replace("Z", " UTC")}
-                </td>
-                <td className="px-[22px] py-3.5">{r.entity_type}</td>
-                <td className="px-[22px] py-3.5">
-                  <Button variant="outline" onClick={() => setDetail(r)}>
-                    Inspect event
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ol aria-label="Administrator audit events" className="px-5 pb-3 sm:px-6">
+        {rows.map((r) => {
+          const badge = OPERATION_BADGES[r.operation] ?? {
+            icon: History,
+            tone: "grey" as const,
+          };
+          return (
+            <li key={r.id} className="group relative flex gap-3.5 py-2.5">
+              <span
+                aria-hidden
+                className="absolute top-[58px] -bottom-1.5 left-[21px] w-0.5 bg-[#edf0ee] group-last:hidden"
+              />
+              <IconBadge icon={badge.icon} tone={badge.tone} size={44} />
+              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 break-words">
+                  <p className="text-[15px] font-bold">{r.actor_label}</p>
+                  <p className="mt-0.5 text-sm font-medium">{r.operation}</p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    {r.occurred_at.replace("T", " ").replace("Z", " UTC")}
+                    {" · "}
+                    {r.entity_type}
+                  </p>
+                </div>
+                <Button variant="outline" onClick={() => setDetail(r)}>
+                  Inspect event
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
       <Dialog
         open={!!detail}
         onOpenChange={(v) => !v && setDetail(null)}

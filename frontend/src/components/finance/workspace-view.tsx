@@ -12,6 +12,10 @@ import {
   Plus,
   Users,
   Search,
+  UserCheck,
+  UsersRound,
+  Layers,
+  History,
 } from "lucide-react";
 import type {
   Audience,
@@ -391,22 +395,38 @@ export function WorkspaceView({
               description="Verify evidence externally before recording financial changes."
               className="mb-7"
             >
-              <div className="grid gap-3 px-6 pb-6 sm:grid-cols-3">
-                {[
-                  ["/admin/approvals", "Review registrations"],
-                  ["/admin/deposits", "Record deposit"],
-                  ["/admin/expenses", "Record expense"],
-                  ["/admin/members", "Manage roster"],
-                  ["/admin/groups", "Manage groups"],
-                  ["/admin/audit", "Inspect audit history"],
-                ].map(([route, label]) => (
+              <div className="grid gap-4 px-6 pb-6 sm:grid-cols-2 xl:grid-cols-3">
+                {(
+                  [
+                    [
+                      "/admin/approvals",
+                      "Review registrations",
+                      UserCheck,
+                      "amber",
+                    ],
+                    ["/admin/deposits", "Record deposit", ArrowDown, "green"],
+                    [
+                      "/admin/expenses",
+                      "Record expense",
+                      ReceiptText,
+                      "orange",
+                    ],
+                    ["/admin/members", "Manage roster", UsersRound, "blue"],
+                    ["/admin/groups", "Manage groups", Layers, "grey"],
+                    ["/admin/audit", "Inspect audit history", History, "blue"],
+                  ] as const
+                ).map(([route, label, icon, tone]) => (
                   <Link
                     key={route}
                     href={href(route)}
-                    className="flex min-h-12 items-center justify-between rounded-full border-[1.5px] border-[#dde3e0] bg-card px-5 text-sm font-bold hover:bg-[#eef3f0]"
+                    className="ti-card ti-card-hover flex min-w-0 items-center gap-4 border border-[#eff2f0] p-5 text-[15px] font-bold text-foreground"
                   >
-                    {label}
-                    <ArrowRight aria-hidden className="size-4" />
+                    <IconBadge icon={icon} tone={tone} />
+                    <span className="min-w-0 flex-1 break-words">{label}</span>
+                    <ArrowRight
+                      aria-hidden
+                      className="size-4 shrink-0 text-faint"
+                    />
                   </Link>
                 ))}
               </div>
@@ -449,7 +469,7 @@ export function WorkspaceView({
           {notice}
         </p>
       )}
-      {screen === "groups" && (
+      {(screen === "groups" || screen === "manage-groups") && (
         <div className="grid gap-5">
           <h2 className="text-xl font-extrabold tracking-tight">
             {screenTitles[screen]}
@@ -469,8 +489,13 @@ export function WorkspaceView({
             href={href}
             members={data.members}
             ownGroupId={mine?.current_group.id}
+            onEdit={
+              admin && screen === "manage-groups"
+                ? (g) => setAction({ kind: "group", record: g })
+                : undefined
+            }
             emptyAction={
-              admin && !data.groups.length ? (
+              screen === "groups" && admin && !data.groups.length ? (
                 <Link href={href("/admin/groups")} className={buttonVariants()}>
                   <Plus aria-hidden />
                   Create group
@@ -480,15 +505,10 @@ export function WorkspaceView({
           />
         </div>
       )}
-      {["members", "manage-members", "manage-groups"].includes(screen) && (
+      {["members", "manage-members"].includes(screen) && (
         <Panel title={screenTitles[screen]}>
           <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
-            <Field
-              label={
-                screen.includes("members") ? "Search members" : "Search groups"
-              }
-              id="roster-search"
-            >
+            <Field label="Search members" id="roster-search">
               <div className="relative">
                 <Search
                   aria-hidden
@@ -503,44 +523,30 @@ export function WorkspaceView({
                 />
               </div>
             </Field>
-            {screen.includes("members") && (
-              <Field label="Current group" id="roster-group">
-                <Select
-                  id="roster-group"
-                  value={query.group}
-                  onChange={(e) => update({ group: e.target.value })}
-                >
-                  <option value="">All groups</option>
-                  {data.groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.code} · {g.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
+            <Field label="Current group" id="roster-group">
+              <Select
+                id="roster-group"
+                value={query.group}
+                onChange={(e) => update({ group: e.target.value })}
+              >
+                <option value="">All groups</option>
+                {data.groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.code} · {g.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
-          {screen.includes("members") ? (
-            <MemberTable
-              members={members}
-              href={href}
-              onEdit={
-                admin && screen === "manage-members"
-                  ? (m) => setAction({ kind: "member", record: m })
-                  : undefined
-              }
-            />
-          ) : (
-            <GroupTable
-              groups={groups}
-              href={href}
-              onEdit={
-                admin && screen === "manage-groups"
-                  ? (g) => setAction({ kind: "group", record: g })
-                  : undefined
-              }
-            />
-          )}{" "}
+          <MemberTable
+            members={members}
+            href={href}
+            onEdit={
+              admin && screen === "manage-members"
+                ? (m) => setAction({ kind: "member", record: m })
+                : undefined
+            }
+          />
           {screen === "manage-members" && (
             <div className="border-t border-[#eff2f0] px-6 py-5 text-sm text-muted-foreground">
               Account suspension and restoration are available in{" "}
@@ -740,12 +746,19 @@ export function WorkspaceView({
         <Panel title="Registrations and account access">
           <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
             <Field label="Search applicants" id="applicant-search">
-              <Input
-                id="applicant-search"
-                value={query.search}
-                onChange={(e) => update({ search: e.target.value })}
-                placeholder="Name or email"
-              />
+              <div className="relative">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-faint"
+                />
+                <Input
+                  id="applicant-search"
+                  className="rounded-full pl-11"
+                  value={query.search}
+                  onChange={(e) => update({ search: e.target.value })}
+                  placeholder="Name or email"
+                />
+              </div>
             </Field>
             <Field label="Account status" id="registration-status">
               <Select
