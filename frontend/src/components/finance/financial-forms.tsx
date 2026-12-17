@@ -182,7 +182,7 @@ export function FinancialForm({
   return (
     <form onSubmit={submit} className="grid gap-5">
       <fieldset disabled={busy} className="contents">
-        <p className="rounded-xl bg-muted p-4 text-sm leading-6 text-muted-foreground">
+        <p className="rounded-2xl bg-background p-4 text-sm leading-6 text-muted-foreground">
           {kind === "deposit"
             ? "Confirm receipt in your external bank or payment account before recording a deposit."
             : "Verify the expense evidence externally. Expenses reduce the collective fund, not individual contributions."}
@@ -295,7 +295,7 @@ export function FinancialForm({
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+            className="flex gap-2 rounded-2xl bg-soft-red p-3.5 text-sm font-semibold text-soft-red-ink"
           >
             {error}
           </p>

@@ -129,7 +129,7 @@ export function AccountPanel({
       {message && (
         <p
           role="alert"
-          className="rounded-xl border border-destructive/30 bg-card p-4 text-sm xl:col-span-2"
+          className="rounded-2xl bg-soft-red p-4 text-soft-red-ink text-sm xl:col-span-2"
         >
           {message}
         </p>

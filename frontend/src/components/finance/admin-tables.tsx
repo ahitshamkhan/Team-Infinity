@@ -25,31 +25,35 @@ export function ApprovalTable({
         <caption className="sr-only">
           Registration and account administration
         </caption>
-        <thead className="bg-muted/60 text-xs text-muted-foreground">
+        <thead>
           <tr>
             {["Applicant", "Verification", "Status", "Actions"].map((h) => (
-              <th key={h} scope="col" className="px-5 py-4">
+              <th
+                key={h}
+                scope="col"
+                className="h-12 px-[22px] text-[12px] font-extrabold tracking-[0.04em] whitespace-nowrap text-faint uppercase"
+              >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody className="[&>tr]:border-t [&>tr]:border-[#eff2f0] [&>tr:hover]:bg-[#f7faf8]">
           {rows.map((r) => (
             <tr key={r.id}>
-              <td className="min-w-56 px-5 py-4">
+              <td className="min-w-56 px-[22px] py-3.5">
                 <p className="font-medium">{r.name}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{r.email}</p>
               </td>
-              <td className="px-5 py-4">
+              <td className="px-[22px] py-3.5">
                 {r.email_verified_at ? "Email verified" : "Not verified"}
               </td>
-              <td className="px-5 py-4">
+              <td className="px-[22px] py-3.5">
                 <Badge tone={r.status === "approved" ? "success" : "neutral"}>
                   {r.status}
                 </Badge>
               </td>
-              <td className="px-5 py-4">
+              <td className="px-[22px] py-3.5">
                 <div className="flex gap-2">
                   {r.status === "pending" && (
                     <>
@@ -152,15 +156,16 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 function formatFieldLabel(key: string): string {
   if (FIELD_LABELS[key]) return FIELD_LABELS[key];
-  return key
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return key.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatAuditValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (key === "amount" && (typeof value === "string" || typeof value === "number"))
+  if (
+    key === "amount" &&
+    (typeof value === "string" || typeof value === "number")
+  )
     return `PKR ${Number(value).toLocaleString("en-PK", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -169,14 +174,16 @@ function formatAuditValue(key: string, value: unknown): string {
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
       const d = new Date(value);
       if (!Number.isNaN(d.getTime())) {
-        return d.toLocaleString("en-GB", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "UTC",
-        }) + " UTC";
+        return (
+          d.toLocaleString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "UTC",
+          }) + " UTC"
+        );
       }
     }
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -200,12 +207,13 @@ function formatAuditValue(key: string, value: unknown): string {
 
 function SnapshotCard({ data }: { data: Record<string, unknown> }) {
   const entries = Object.entries(data).filter(
-    ([key, val]) => !TECHNICAL_KEYS.has(key) && val !== null && val !== undefined,
+    ([key, val]) =>
+      !TECHNICAL_KEYS.has(key) && val !== null && val !== undefined,
   );
   const rows = entries.length > 0 ? entries : Object.entries(data);
 
   return (
-    <dl className="divide-y rounded-xl border bg-muted/30">
+    <dl className="divide-y divide-[#e9eeeb] rounded-2xl bg-background">
       {rows.map(([key, val]) => (
         <div
           key={key}
@@ -236,7 +244,7 @@ export function AuditDiff({ row }: { row: AuditView }) {
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-background px-4 py-3">
         <div className="grid gap-0.5">
           <div className="flex items-center gap-2">
             <Badge tone="neutral">{opLabel}</Badge>
@@ -245,7 +253,10 @@ export function AuditDiff({ row }: { row: AuditView }) {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            By <span className="font-medium text-foreground">{row.actor_label}</span>
+            By{" "}
+            <span className="font-medium text-foreground">
+              {row.actor_label}
+            </span>
             {" · "}
             {formatAuditValue("created_at", row.occurred_at)}
           </p>
@@ -259,7 +270,7 @@ export function AuditDiff({ row }: { row: AuditView }) {
       </div>
 
       {row.reason && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm">
+        <div className="rounded-2xl bg-soft-amber text-soft-amber-ink px-4 py-2.5 text-sm">
           <span className="text-xs font-medium text-muted-foreground">
             Reason:{" "}
           </span>
@@ -282,23 +293,23 @@ export function AuditDiff({ row }: { row: AuditView }) {
       ) : (
         <div>
           <h3 className="mb-2 text-sm font-semibold">After</h3>
-          <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+          <p className="rounded-2xl bg-background px-4 py-3 text-sm text-muted-foreground">
             No post-change snapshot recorded.
           </p>
         </div>
       )}
 
-      <details className="rounded-xl border bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground">
+      <details className="rounded-2xl bg-background px-4 py-2.5 text-xs text-muted-foreground">
         <summary className="cursor-pointer font-medium hover:text-foreground">
           View technical JSON snapshot
         </summary>
         <div className="mt-3 grid gap-3">
           {row.before_values !== null && (
-            <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-3 text-[11px]">
+            <pre className="max-h-48 overflow-auto rounded-xl bg-background p-3 text-[11px]">
               {JSON.stringify(row.before_values, null, 2)}
             </pre>
           )}
-          <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-3 text-[11px]">
+          <pre className="max-h-48 overflow-auto rounded-xl bg-background p-3 text-[11px]">
             {JSON.stringify(row.after_values, null, 2)}
           </pre>
         </div>
@@ -314,27 +325,31 @@ export function AuditTable({ rows }: { rows: AuditView[] }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Administrator audit events</caption>
-          <thead className="bg-muted/60 text-xs text-muted-foreground">
+          <thead>
             <tr>
               {["Operation", "Actor", "Time (UTC)", "Entity", "Details"].map(
                 (h) => (
-                  <th key={h} scope="col" className="px-5 py-4">
+                  <th
+                    key={h}
+                    scope="col"
+                    className="h-12 px-[22px] text-[12px] font-extrabold tracking-[0.04em] whitespace-nowrap text-faint uppercase"
+                  >
                     {h}
                   </th>
                 ),
               )}
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="[&>tr]:border-t [&>tr]:border-[#eff2f0] [&>tr:hover]:bg-[#f7faf8]">
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="px-5 py-4 font-medium">{r.operation}</td>
-                <td className="min-w-40 px-5 py-4">{r.actor_label}</td>
-                <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                <td className="px-[22px] py-3.5 font-medium">{r.operation}</td>
+                <td className="min-w-40 px-[22px] py-3.5">{r.actor_label}</td>
+                <td className="whitespace-nowrap px-[22px] py-3.5 text-muted-foreground">
                   {r.occurred_at.replace("T", " ").replace("Z", " UTC")}
                 </td>
-                <td className="px-5 py-4">{r.entity_type}</td>
-                <td className="px-5 py-4">
+                <td className="px-[22px] py-3.5">{r.entity_type}</td>
+                <td className="px-[22px] py-3.5">
                   <Button variant="outline" onClick={() => setDetail(r)}>
                     Inspect event
                   </Button>

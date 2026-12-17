@@ -41,7 +41,7 @@ export function TransactionFilters({
   const update = (k: keyof Filters, v: string) =>
     onChange({ ...filters, [k]: v });
   return (
-    <div className="grid gap-4 border-b p-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2 xl:grid-cols-3">
       <Field label="Search records" id="filter-search">
         <Input
           id="filter-search"

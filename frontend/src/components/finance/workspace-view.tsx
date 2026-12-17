@@ -30,6 +30,8 @@ import {
   Pagination,
   EmptyState,
   MoneyText,
+  IconBadge,
+  type Tone,
 } from "./primitives";
 import { TransactionTable } from "./transaction-table";
 import { TransactionFilters, type Filters } from "./transaction-filters";
@@ -42,6 +44,7 @@ import {
   type WriteAttempt,
 } from "./financial-forms";
 import { AccountPanel } from "./account-panel";
+import { ActivityTimeline } from "./activity-timeline";
 
 export type ViewQuery = {
   filters: Filters;
@@ -144,7 +147,7 @@ export function WorkspaceView({
               ? "Manage your password and sessions securely."
               : "Shared financial records, with original attribution and a traceable correction history.";
   const metrics = (
-    <div className="mb-7 grid gap-4 md:grid-cols-3">
+    <div className="mb-7 grid gap-5 md:grid-cols-3">
       <SummaryCard
         label="Total deposits"
         value={data.summary.total_deposits}
@@ -156,6 +159,7 @@ export function WorkspaceView({
         value={data.summary.total_expenses}
         note="Active collective and group expenses"
         icon={ArrowUpRight}
+        tone="orange"
       />
       <SummaryCard
         label="Remaining collective balance"
@@ -196,18 +200,20 @@ export function WorkspaceView({
       {overview && (
         <>
           {metrics}
-          <div className="mb-7 grid gap-4 sm:grid-cols-3">
+          <div className="mb-7 grid gap-5 sm:grid-cols-3">
             {[
               {
                 label: "Authorized members",
                 value: data.summary.member_count,
                 icon: Users,
+                tone: "blue" as Tone,
                 route: "/members",
               },
               {
                 label: "Technical groups",
                 value: data.summary.group_count,
                 icon: Layers3,
+                tone: "green" as Tone,
                 route: "/groups",
               },
               {
@@ -218,22 +224,27 @@ export function WorkspaceView({
                   />
                 ),
                 icon: ShieldCheck,
+                tone: "orange" as Tone,
                 route: "/expenses",
               },
             ].map((item) => (
               <Link
                 key={item.label}
                 href={href(item.route)}
-                className="flex items-center gap-4 rounded-xl border bg-card p-5 hover:border-primary/40"
+                className="ti-card ti-card-hover flex items-center gap-4 p-5"
               >
-                <item.icon aria-hidden className="size-5 text-primary" />
+                <IconBadge icon={item.icon} tone={item.tone} size={48} />
                 <div>
-                  <p className="text-xs text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 text-lg font-semibold">{item.value}</p>
+                  <p className="text-[13px] font-semibold text-muted-foreground">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 text-[22px] font-extrabold">
+                    {item.value}
+                  </p>
                 </div>
                 <ArrowRight
                   aria-hidden
-                  className="ml-auto size-4 text-muted-foreground"
+                  className="ml-auto size-[18px] text-faint"
                 />
               </Link>
             ))}
@@ -244,7 +255,7 @@ export function WorkspaceView({
               description="Verify evidence externally before recording financial changes."
               className="mb-7"
             >
-              <div className="grid gap-3 p-5 sm:grid-cols-3">
+              <div className="grid gap-3 px-6 pb-6 sm:grid-cols-3">
                 {[
                   ["/admin/approvals", "Review registrations"],
                   ["/admin/deposits", "Record deposit"],
@@ -256,7 +267,7 @@ export function WorkspaceView({
                   <Link
                     key={route}
                     href={href(route)}
-                    className="flex min-h-12 items-center justify-between rounded-lg border px-4 text-sm font-medium hover:bg-muted"
+                    className="flex min-h-12 items-center justify-between rounded-full border-[1.5px] border-[#dde3e0] bg-card px-5 text-sm font-bold hover:bg-[#eef3f0]"
                   >
                     {label}
                     <ArrowRight aria-hidden className="size-4" />
@@ -271,14 +282,14 @@ export function WorkspaceView({
             action={
               <Link
                 href={href("/ledger")}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline"
               >
-                View full ledger →
+                View ledger
               </Link>
             }
             className="mb-7"
           >
-            <TransactionTable rows={data.transactions.items.slice(0, 5)} />
+            <ActivityTimeline rows={data.transactions.items.slice(0, 5)} />
           </Panel>
           <Panel
             title="Group finance"
@@ -291,7 +302,7 @@ export function WorkspaceView({
       {notice && (
         <p
           role="status"
-          className="mb-5 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm"
+          className="mb-5 rounded-[18px] bg-soft-green px-5 py-3.5 text-sm font-semibold text-brand-ink"
         >
           {notice}
         </p>
@@ -300,7 +311,7 @@ export function WorkspaceView({
         screen,
       ) && (
         <Panel title={screenTitles[screen]}>
-          <div className="grid gap-4 border-b p-5 sm:grid-cols-2">
+          <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
             <Field
               label={
                 screen.includes("members") ? "Search members" : "Search groups"
@@ -353,7 +364,7 @@ export function WorkspaceView({
             />
           )}{" "}
           {screen === "manage-members" && (
-            <div className="border-t p-5 text-sm text-muted-foreground">
+            <div className="border-t border-[#eff2f0] px-6 py-5 text-sm text-muted-foreground">
               Account suspension and restoration are available in{" "}
               <Link
                 className="font-medium text-primary underline"
@@ -372,19 +383,19 @@ export function WorkspaceView({
           <Panel title="Member contribution" className="mb-6">
             <div className="grid gap-5 p-6 sm:grid-cols-2">
               <div>
-                <p className="mb-2 text-sm text-muted-foreground">
+                <p className="mb-2 text-[13px] font-semibold text-muted-foreground">
                   Active contributions
                 </p>
-                <p className="text-2xl">
+                <p className="text-[28px] text-brand-ink">
                   <MoneyText value={member.contribution} />
                 </p>
               </div>
               <div>
-                <p className="mb-2 text-sm text-muted-foreground">
+                <p className="mb-2 text-[13px] font-semibold text-muted-foreground">
                   Current group
                 </p>
                 <Link
-                  className="font-medium text-primary hover:underline"
+                  className="text-[15px] font-bold text-primary hover:underline"
                   href={href(`/groups/${member.current_group.id}`)}
                 >
                   {member.current_group.name}
@@ -402,7 +413,7 @@ export function WorkspaceView({
       {screen === "group-detail" &&
         (group ? (
           <>
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
+            <div className="mb-6 grid gap-5 sm:grid-cols-2">
               <SummaryCard
                 label="Historical group contributions"
                 value={group.contribution}
@@ -414,6 +425,7 @@ export function WorkspaceView({
                 value={group.expenditure}
                 note="Active expenses assigned to this group"
                 icon={ArrowUpRight}
+                tone="orange"
               />
             </div>
             <Panel title="Current group members" className="mb-6">
@@ -474,7 +486,7 @@ export function WorkspaceView({
       )}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">
-          <div className="grid gap-4 border-b p-5 sm:grid-cols-2">
+          <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
             <Field label="Search applicants" id="applicant-search">
               <Input
                 id="applicant-search"
@@ -513,7 +525,7 @@ export function WorkspaceView({
       )}
       {screen === "audit" && admin && (
         <Panel title="Audit events">
-          <div className="grid gap-4 border-b p-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2 xl:grid-cols-3">
             {(
               [
                 {
