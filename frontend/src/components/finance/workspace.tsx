@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { RefreshCw, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
   AuditView,
@@ -17,7 +19,7 @@ import type {
 } from "@/lib/contracts";
 import { WorkspaceView, type ViewQuery } from "./workspace-view";
 import { emptyFilters } from "./transaction-filters";
-import { ErrorState, LoadingState } from "./primitives";
+import { LoadingState, Skeleton } from "./primitives";
 export const initialQuery: ViewQuery = {
   filters: { ...emptyFilters },
   page: 1,
@@ -55,6 +57,49 @@ const blankPage = <T,>(): PageResult<T> => ({
   page: 1,
   page_size: 25,
 });
+/** Placeholder shaped like the overview page. */
+function OverviewSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading your workspace"
+      aria-busy="true"
+      className="grid gap-7"
+    >
+      <div className="ti-card p-6">
+        <Skeleton className="h-[13px] w-40 max-w-full" />
+        <Skeleton className="mt-3 h-[26px] w-80 max-w-full" />
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="ti-card p-6">
+            <Skeleton className="size-12 rounded-full" />
+            <Skeleton className="mt-[18px] h-[13px] w-[45%]" />
+            <Skeleton className="mt-2.5 h-[30px] w-[75%]" />
+            <Skeleton className="mt-2.5 h-[13px] w-[55%]" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {[0, 1].map((panel) => (
+          <div key={panel} className="ti-card p-6">
+            <Skeleton className="h-[22px] w-[40%]" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="mt-5 flex items-center gap-3.5">
+                <Skeleton className="size-11 shrink-0 rounded-full" />
+                <div className="flex-1">
+                  <Skeleton className="h-[15px] w-1/2" />
+                  <Skeleton className="mt-2 h-3 w-[35%]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">Loading your workspace…</span>
+    </div>
+  );
+}
 export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   const router = useRouter();
   const path = usePathname();
@@ -218,17 +263,41 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
       setError((e as Error).message);
     }
   }
-  if (!state)
+  if (!state) {
+    const forbidden =
+      error === "You do not have administrator access to this page.";
     return (
-      <main className="mx-auto w-full max-w-2xl p-6 py-20">
+      <main className="mx-auto w-full max-w-5xl p-4 py-10 sm:p-6 sm:py-20">
         {loading ? (
-          <LoadingState />
+          screen === "overview" || screen === "admin" ? (
+            <OverviewSkeleton />
+          ) : (
+            <LoadingState />
+          )
         ) : (
           <>
-            <ErrorState
-              message={error || "Your session is not available."}
-              retry={refresh}
-            />
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-[18px] bg-soft-red px-[18px] py-3.5 text-sm text-soft-red-ink"
+            >
+              <WifiOff aria-hidden className="size-[18px] shrink-0" />
+              <div className="min-w-0 flex-[1_1_220px]">
+                <p className="font-bold">
+                  {forbidden
+                    ? error
+                    : "We couldn’t reach the server. Showing nothing rather than old numbers."}
+                </p>
+                {!forbidden && (
+                  <p className="mt-1 text-[13px] font-medium break-words">
+                    {error || "Your session is not available."}
+                  </p>
+                )}
+              </div>
+              <Button variant="outline" onClick={refresh}>
+                <RefreshCw aria-hidden />
+                Retry
+              </Button>
+            </div>
             <Link
               className="mt-5 inline-flex min-h-11 items-center text-sm text-primary underline"
               href="/login"
@@ -239,6 +308,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
         )}
       </main>
     );
+  }
   return (
     <div aria-busy={loading}>
       <WorkspaceView

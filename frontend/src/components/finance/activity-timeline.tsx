@@ -3,6 +3,24 @@ import type { TransactionView } from "@/lib/contracts";
 import { displayDate, money } from "@/lib/money";
 import { Badge, EmptyState, IconBadge } from "./primitives";
 
+/** Entry time, shown only when the record was made on its business date. */
+function entryTime(row: TransactionView) {
+  const created = new Date(row.created_at);
+  if (Number.isNaN(created.getTime())) return "";
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(created);
+  if (day !== row.business_date) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Karachi",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(created);
+}
+
 /** Vertical timeline of recent records (design: "Recent activity"). */
 export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
   if (!rows.length)
@@ -24,6 +42,7 @@ export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
             ? "Collective fund"
             : row.group_name_snapshot) ||
           "";
+        const time = entryTime(row);
         return (
           <li
             key={row.id}
@@ -41,14 +60,13 @@ export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
               size={44}
             />
             <div className="min-w-0 flex-1 pt-[3px]">
-              <p className="text-[15px] font-bold">
+              <p className="text-[15px] font-bold break-words">
                 {deposit ? `${who} deposited` : row.title || "Expense"}
               </p>
-              <p className="mt-[3px] text-[13px] font-medium text-muted-foreground">
-                {deposit
-                  ? row.group_name_snapshot || "Collective"
-                  : `${row.group_name_snapshot || "Collective fund"}`}{" "}
-                · recorded by {row.recorded_by_name_snapshot}
+              <p className="mt-[3px] text-[13px] font-medium break-words text-muted-foreground">
+                {row.group_name_snapshot ||
+                  (deposit ? "Collective" : "Collective fund")}
+                {row.group_code_snapshot && ` · ${row.group_code_snapshot}`}
               </p>
             </div>
             <div className="pt-[3px] text-right">
@@ -62,7 +80,10 @@ export function ActivityTimeline({ rows }: { rows: TransactionView[] }) {
                 {voided ? (
                   <Badge>Voided</Badge>
                 ) : (
-                  displayDate(row.business_date)
+                  <>
+                    {displayDate(row.business_date)}
+                    {time && <span className="block">{time}</span>}
+                  </>
                 )}
               </div>
             </div>

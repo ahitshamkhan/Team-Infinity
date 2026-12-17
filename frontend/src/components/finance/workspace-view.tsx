@@ -4,11 +4,11 @@ import { useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ArrowDown,
+  Heart,
+  ReceiptText,
   Wallet,
   RefreshCw,
-  Users,
-  Layers3,
-  ShieldCheck,
   ArrowRight,
 } from "lucide-react";
 import type {
@@ -29,10 +29,12 @@ import {
   Field,
   Pagination,
   EmptyState,
-  MoneyText,
   IconBadge,
-  type Tone,
+  MoneyText,
+  Avatar,
+  Badge,
 } from "./primitives";
+import { businessToday, displayDate, money } from "@/lib/money";
 import { TransactionTable } from "./transaction-table";
 import { TransactionFilters, type Filters } from "./transaction-filters";
 import { MemberTable, GroupTable } from "./roster-tables";
@@ -146,29 +148,153 @@ export function WorkspaceView({
             : screen === "account"
               ? "Manage your password and sessions securely."
               : "Shared financial records, with original attribution and a traceable correction history.";
+  const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
+  const karachi = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", {
+      ...options,
+      timeZone: "Asia/Karachi",
+    }).format(new Date());
+  const hour = Number(karachi({ hour: "2-digit", hourCycle: "h23" }));
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const faces = data.members.slice(0, 4);
+  const others = data.summary.member_count - faces.length;
+  const mine = data.members.find((m) => m.id === profile.member_id);
+  const myDeposits = data.transactions.items
+    .filter(
+      (t) =>
+        t.kind === "deposit" &&
+        t.status === "active" &&
+        t.member_id === mine?.id,
+    )
+    .slice(0, 3);
+  const greetingRow = (
+    <section className="ti-card mb-7 flex flex-wrap items-center justify-between gap-3 p-6">
+      <div className="min-w-0">
+        <p className="text-[13px] font-semibold text-muted-foreground">
+          {karachi({ weekday: "long" })}, {displayDate(businessToday())}
+        </p>
+        <p className="mt-1.5 text-[22px] font-extrabold break-words">
+          {greeting}, {profile.name.trim().split(/\s+/)[0]}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5 text-[13px] font-bold text-muted-foreground">
+        {faces.length > 0 && (
+          <span aria-hidden className="flex items-center pl-2">
+            {faces.map((m) => (
+              <span
+                key={m.id}
+                title={m.name}
+                className="-ml-2 flex rounded-full ring-[3px] ring-card"
+              >
+                <Avatar name={m.name} size={32} />
+              </span>
+            ))}
+            {others > 0 && (
+              <span className="-ml-2 flex size-8 items-center justify-center rounded-full bg-soft-grey text-[11px] font-extrabold ring-[3px] ring-card">
+                +{others}
+              </span>
+            )}
+          </span>
+        )}
+        <span>
+          {data.summary.member_count} members · {data.summary.group_count}{" "}
+          groups
+        </span>
+      </div>
+    </section>
+  );
   const metrics = (
-    <div className="mb-7 grid gap-5 md:grid-cols-3">
+    <div className="mb-7 grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-5">
       <SummaryCard
         label="Total deposits"
         value={data.summary.total_deposits}
-        note="Active verified contributions"
-        icon={ArrowDownLeft}
+        note={
+          isZero(data.summary.total_deposits)
+            ? "No deposits yet"
+            : "Active verified contributions"
+        }
+        icon={ArrowDown}
       />
+      <section
+        aria-label="Total expenses"
+        className="ti-card ti-card-hover flex min-w-0 flex-col gap-[18px] p-6"
+      >
+        <IconBadge icon={ReceiptText} tone="orange" />
+        <div>
+          <p className="text-[13px] font-semibold text-muted-foreground">
+            Total expenses
+          </p>
+          <p className="mt-1.5 text-[28px] leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap tabular-nums">
+            {money(data.summary.total_expenses)}
+          </p>
+          <p className="mt-1.5 text-[13px] font-semibold text-muted-foreground">
+            {isZero(data.summary.total_expenses)
+              ? "No expenses yet"
+              : "Active collective and group expenses"}
+          </p>
+          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+            incl. {money(data.summary.collective_category_expenses)} collective
+          </p>
+        </div>
+      </section>
       <SummaryCard
-        label="Total expenses"
-        value={data.summary.total_expenses}
-        note="Active collective and group expenses"
-        icon={ArrowUpRight}
-        tone="orange"
-      />
-      <SummaryCard
-        label="Remaining collective balance"
+        label="Collective balance"
         value={data.summary.collective_balance}
-        note="Active deposits minus active expenses"
+        note="Deposits minus expenses"
         icon={Wallet}
         featured
       />
     </div>
+  );
+  const contribution = mine && (
+    <section
+      aria-label="My contribution"
+      className="ti-card min-w-0 p-6 xl:order-last"
+    >
+      {!myDeposits.length && isZero(mine.contribution) ? (
+        <EmptyState
+          icon={Heart}
+          title="No deposits from you yet"
+          description="Hand your contribution to an admin. They record it and it shows up here."
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <IconBadge icon={Heart} />
+            <Badge tone="success">{mine.current_group.name}</Badge>
+          </div>
+          <h2 className="mt-[18px] text-[13px] font-semibold text-muted-foreground">
+            My contribution
+          </h2>
+          <p className="mt-1.5 text-[32px] leading-tight font-extrabold tracking-[-0.02em] break-words text-brand-ink tabular-nums">
+            {money(mine.contribution)}
+          </p>
+          {myDeposits.length ? (
+            <ol className="mt-[18px] grid gap-4">
+              {myDeposits.map((t) => (
+                <li key={t.id} className="flex items-center gap-3.5">
+                  <IconBadge icon={ArrowDown} size={36} />
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-bold tabular-nums">
+                      {money(t.amount)}
+                    </p>
+                    <p className="text-[13px] font-medium text-muted-foreground">
+                      {displayDate(t.business_date)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-[18px] text-[13px] font-medium text-muted-foreground">
+              None of your deposits are among the latest records. See the ledger
+              for earlier ones.
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
   return (
     <PortalShell
@@ -199,56 +325,8 @@ export function WorkspaceView({
       />
       {overview && (
         <>
+          {greetingRow}
           {metrics}
-          <div className="mb-7 grid gap-5 sm:grid-cols-3">
-            {[
-              {
-                label: "Authorized members",
-                value: data.summary.member_count,
-                icon: Users,
-                tone: "blue" as Tone,
-                route: "/members",
-              },
-              {
-                label: "Technical groups",
-                value: data.summary.group_count,
-                icon: Layers3,
-                tone: "green" as Tone,
-                route: "/groups",
-              },
-              {
-                label: "Collective expense category",
-                value: (
-                  <MoneyText
-                    value={data.summary.collective_category_expenses}
-                  />
-                ),
-                icon: ShieldCheck,
-                tone: "orange" as Tone,
-                route: "/expenses",
-              },
-            ].map((item) => (
-              <Link
-                key={item.label}
-                href={href(item.route)}
-                className="ti-card ti-card-hover flex items-center gap-4 p-5"
-              >
-                <IconBadge icon={item.icon} tone={item.tone} size={48} />
-                <div>
-                  <p className="text-[13px] font-semibold text-muted-foreground">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 text-[22px] font-extrabold">
-                    {item.value}
-                  </p>
-                </div>
-                <ArrowRight
-                  aria-hidden
-                  className="ml-auto size-[18px] text-faint"
-                />
-              </Link>
-            ))}
-          </div>
           {screen === "admin" && (
             <Panel
               title="Administration"
@@ -276,21 +354,27 @@ export function WorkspaceView({
               </div>
             </Panel>
           )}
-          <Panel
-            title="Recent activity"
-            description="Latest records, including corrections. Summary cards include active records only."
-            action={
-              <Link
-                href={href("/ledger")}
-                className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline"
-              >
-                View ledger
-              </Link>
-            }
-            className="mb-7"
+          <div
+            className={`mb-7 grid items-start gap-5 ${
+              mine ? "xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]" : ""
+            }`}
           >
-            <ActivityTimeline rows={data.transactions.items.slice(0, 5)} />
-          </Panel>
+            {contribution}
+            <Panel
+              title="Recent activity"
+              description="Latest records, including corrections. Summary cards include active records only."
+              action={
+                <Link
+                  href={href("/ledger")}
+                  className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline"
+                >
+                  View ledger
+                </Link>
+              }
+            >
+              <ActivityTimeline rows={data.transactions.items.slice(0, 5)} />
+            </Panel>
+          </div>
           <Panel
             title="Group finance"
             description="Historical contributions and expenditure, with no group budgets or expense shares."
