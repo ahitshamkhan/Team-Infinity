@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ReceiptText } from "lucide-react";
 import type { TransactionView } from "@/lib/contracts";
 import { displayDate } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,10 @@ export function TransactionTable({
   onCorrect?: (row: TransactionView) => void;
 }) {
   const [detail, setDetail] = useState<TransactionView | null>(null);
-  if (!rows.length) return <EmptyState />;
+  if (!rows.length) return <EmptyState icon={ReceiptText} />;
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">
             Financial history, including member, amount, date, accepting or
@@ -39,7 +39,7 @@ export function TransactionTable({
                 <th
                   key={h}
                   scope="col"
-                  className="h-12 px-[22px] font-extrabold whitespace-nowrap"
+                  className={`h-12 px-[22px] font-extrabold whitespace-nowrap ${h === "Amount" ? "text-right" : ""}`}
                 >
                   {h}
                 </th>
@@ -58,9 +58,9 @@ export function TransactionTable({
                       className={`flex size-[38px] shrink-0 items-center justify-center rounded-full ${row.status !== "active" ? "bg-soft-grey text-muted-foreground" : row.kind === "deposit" ? "bg-soft-green text-brand-ink" : "bg-soft-orange text-soft-orange-ink"}`}
                     >
                       {row.kind === "deposit" ? (
-                        <ArrowDownLeft aria-hidden className="size-4" />
+                        <ArrowDown aria-hidden className="size-4" />
                       ) : (
-                        <ArrowUpRight aria-hidden className="size-4" />
+                        <ReceiptText aria-hidden className="size-4" />
                       )}
                     </span>
                     <div>
@@ -98,8 +98,9 @@ export function TransactionTable({
                   </p>
                 </td>
                 <td
-                  className={`px-[22px] py-3.5 text-[15px] ${row.status !== "active" ? "text-faint line-through" : row.kind === "deposit" ? "text-brand-ink" : "text-foreground"}`}
+                  className={`px-[22px] py-3.5 text-right text-[15px] whitespace-nowrap ${row.status !== "active" ? "text-faint line-through" : row.kind === "deposit" ? "text-brand-ink" : "text-foreground"}`}
                 >
+                  {row.kind === "expense" && "−"}
                   <MoneyText value={row.amount} />
                 </td>
                 <td className="px-[22px] py-3.5">

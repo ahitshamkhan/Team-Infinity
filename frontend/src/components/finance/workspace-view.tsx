@@ -2,14 +2,16 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   ArrowDown,
   Heart,
   ReceiptText,
   Wallet,
   RefreshCw,
   ArrowRight,
+  Clock,
+  Plus,
+  Users,
+  Search,
 } from "lucide-react";
 import type {
   Audience,
@@ -19,7 +21,7 @@ import type {
   WorkspaceData,
 } from "@/lib/contracts";
 import { screenTitles } from "@/lib/contracts";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { PortalShell } from "./portal-shell";
 import {
@@ -296,6 +298,59 @@ export function WorkspaceView({
       )}
     </section>
   );
+  const groupMembers = data.members.filter(
+    (m) => m.current_group.id === group?.id,
+  );
+  // The loaded rows follow the history filters and page, so "newest" can only
+  // be claimed for the unfiltered first page.
+  const filtered = query.page > 1 || Object.values(query.filters).some(Boolean);
+  const lastExpense = filtered
+    ? undefined
+    : data.transactions.items
+        .filter((t) => t.kind === "expense" && t.status === "active")
+        .sort(
+          (a, b) =>
+            b.business_date.localeCompare(a.business_date) ||
+            b.created_at.localeCompare(a.created_at),
+        )[0];
+  const addExpense = admin && (
+    <Link href={href("/admin/expenses")} className={buttonVariants()}>
+      <Plus aria-hidden />
+      Add group expense
+    </Link>
+  );
+  const history = financial && (
+    <Panel
+      title={
+        kind === "deposit"
+          ? "Deposit history"
+          : kind === "expense"
+            ? "Expense history"
+            : "Transaction history"
+      }
+      description="Dates use Asia/Karachi. Totals are not recalculated from filtered or paginated rows."
+    >
+      <TransactionFilters
+        filters={query.filters}
+        onChange={(filters) => update({ filters })}
+        members={data.members}
+        groups={data.groups}
+        fixedKind={kind}
+        fixedMember={screen === "member-detail" ? id : undefined}
+        fixedGroup={screen === "group-detail" ? id : undefined}
+      />
+      <TransactionTable
+        rows={data.transactions.items}
+        canCorrect={admin}
+        onCorrect={setCorrection}
+      />
+      <Pagination
+        page={query.page}
+        total={data.transactions.total}
+        onChange={(page) => update({ page })}
+      />
+    </Panel>
+  );
   return (
     <PortalShell
       path={path}
@@ -317,10 +372,13 @@ export function WorkspaceView({
         }
         description={description}
         action={
-          <Button variant="outline" onClick={onRefresh}>
-            <RefreshCw aria-hidden className="size-4" />
-            Refresh
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            {screen === "group-detail" && group && addExpense}
+            <Button variant="outline" onClick={onRefresh}>
+              <RefreshCw aria-hidden className="size-4" />
+              Refresh
+            </Button>
+          </div>
         }
       />
       {overview && (
@@ -391,9 +449,38 @@ export function WorkspaceView({
           {notice}
         </p>
       )}
-      {["members", "manage-members", "groups", "manage-groups"].includes(
-        screen,
-      ) && (
+      {screen === "groups" && (
+        <div className="grid gap-5">
+          <h2 className="text-xl font-extrabold tracking-tight">
+            {screenTitles[screen]}
+          </h2>
+          <div className="max-w-sm">
+            <Field label="Search groups" id="roster-search">
+              <Input
+                id="roster-search"
+                placeholder="Search by name"
+                value={query.search}
+                onChange={(e) => update({ search: e.target.value })}
+              />
+            </Field>
+          </div>
+          <GroupTable
+            groups={groups}
+            href={href}
+            members={data.members}
+            ownGroupId={mine?.current_group.id}
+            emptyAction={
+              admin && !data.groups.length ? (
+                <Link href={href("/admin/groups")} className={buttonVariants()}>
+                  <Plus aria-hidden />
+                  Create group
+                </Link>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
+      {["members", "manage-members", "manage-groups"].includes(screen) && (
         <Panel title={screenTitles[screen]}>
           <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
             <Field
@@ -402,12 +489,19 @@ export function WorkspaceView({
               }
               id="roster-search"
             >
-              <Input
-                id="roster-search"
-                placeholder="Search by name"
-                value={query.search}
-                onChange={(e) => update({ search: e.target.value })}
-              />
+              <div className="relative">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-faint"
+                />
+                <Input
+                  id="roster-search"
+                  className="rounded-full pl-11"
+                  placeholder="Search by name"
+                  value={query.search}
+                  onChange={(e) => update({ search: e.target.value })}
+                />
+              </div>
             </Field>
             {screen.includes("members") && (
               <Field label="Current group" id="roster-group">
@@ -464,65 +558,170 @@ export function WorkspaceView({
       )}
       {screen === "member-detail" &&
         (member ? (
-          <Panel title="Member contribution" className="mb-6">
-            <div className="grid gap-5 p-6 sm:grid-cols-2">
-              <div>
-                <p className="mb-2 text-[13px] font-semibold text-muted-foreground">
+          <>
+            <Panel title="Member contribution" className="mb-5">
+              <div className="flex flex-col items-center gap-3 px-6 pb-6 text-center">
+                <Avatar name={member.name} size={96} />
+                <p className="text-2xl font-extrabold break-words">
+                  {member.name}
+                </p>
+                <div>
+                  <p className="text-[13px] font-semibold text-muted-foreground">
+                    Current group
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                    <Link
+                      className="text-[15px] font-bold text-primary hover:underline"
+                      href={href(`/groups/${member.current_group.id}`)}
+                    >
+                      {member.current_group.name}
+                    </Link>
+                    <Badge>{member.current_group.code}</Badge>
+                  </div>
+                </div>
+              </div>
+            </Panel>
+            <section className="ti-card mb-6 flex flex-wrap items-center gap-4 p-6">
+              <IconBadge icon={ArrowDown} size={52} />
+              <div className="min-w-0 flex-[1_1_220px]">
+                <p className="text-[13px] font-semibold text-muted-foreground">
                   Active contributions
                 </p>
-                <p className="text-[28px] text-brand-ink">
-                  <MoneyText value={member.contribution} />
+                <p className="mt-1 text-[32px] leading-tight font-extrabold tracking-[-0.02em] break-words text-brand-ink tabular-nums">
+                  {money(member.contribution)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Expenses shown below are associated context only. They are
+                  never deducted from this contribution.
                 </p>
               </div>
-              <div>
-                <p className="mb-2 text-[13px] font-semibold text-muted-foreground">
-                  Current group
-                </p>
-                <Link
-                  className="text-[15px] font-bold text-primary hover:underline"
-                  href={href(`/groups/${member.current_group.id}`)}
-                >
-                  {member.current_group.name}
-                </Link>
-              </div>
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Expenses shown below are associated context only. They are never
-                deducted from this contribution.
-              </p>
-            </div>
-          </Panel>
+            </section>
+          </>
         ) : (
-          <EmptyState title="Member not found" />
+          <div className="ti-card mb-6">
+            <EmptyState
+              title="Member not found"
+              action={
+                <Link
+                  href={href("/members")}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Back to members
+                </Link>
+              }
+            />
+          </div>
         ))}
       {screen === "group-detail" &&
         (group ? (
           <>
-            <div className="mb-6 grid gap-5 sm:grid-cols-2">
-              <SummaryCard
-                label="Historical group contributions"
-                value={group.contribution}
-                note="Active deposits attributed at recording"
-                icon={ArrowDownLeft}
-              />
-              <SummaryCard
-                label="Historical group expenditure"
-                value={group.expenditure}
-                note="Active expenses assigned to this group"
-                icon={ArrowUpRight}
-                tone="orange"
-              />
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {[
+                {
+                  label: "Historical group contributions",
+                  value: money(group.contribution),
+                  note: "Active deposits attributed at recording",
+                  icon: ArrowDown,
+                  tone: "green" as const,
+                  valueClass: "text-brand-ink",
+                },
+                {
+                  label: "Historical group expenditure",
+                  value: money(group.expenditure),
+                  note: "Active expenses assigned to this group",
+                  icon: ReceiptText,
+                  tone: "orange" as const,
+                },
+                {
+                  label: "Members",
+                  value: String(groupMembers.length),
+                  note: "in this group",
+                  icon: Users,
+                  tone: "blue" as const,
+                },
+                {
+                  label: "Last expense",
+                  value: lastExpense
+                    ? displayDate(lastExpense.business_date)
+                    : "—",
+                  note: lastExpense
+                    ? lastExpense.title || "Expense"
+                    : filtered
+                      ? "clear history filters to see"
+                      : isZero(group.expenditure)
+                        ? "none yet"
+                        : "not in the latest records",
+                  icon: Clock,
+                  tone: "grey" as const,
+                },
+              ].map((tile) => (
+                <section
+                  key={tile.label}
+                  aria-label={tile.label}
+                  className="ti-card flex min-w-0 flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:p-5"
+                >
+                  <IconBadge icon={tile.icon} tone={tile.tone} />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-muted-foreground">
+                      {tile.label}
+                    </p>
+                    <p
+                      className={`mt-1 text-[17px] font-extrabold break-words tabular-nums sm:text-[20px] ${tile.valueClass ?? ""}`}
+                    >
+                      {tile.value}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold break-words text-muted-foreground">
+                      {tile.note}
+                    </p>
+                  </div>
+                </section>
+              ))}
             </div>
-            <Panel title="Current group members" className="mb-6">
-              <MemberTable
-                members={data.members.filter(
-                  (m) => m.current_group.id === group.id,
+            <div className="mb-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
+              <div className="min-w-0">{history}</div>
+              <Panel title="Current group members">
+                {groupMembers.length ? (
+                  <ul className="px-3.5 pb-4">
+                    {groupMembers.map((m) => (
+                      <li key={m.id}>
+                        <Link
+                          href={href(`/members/${m.id}`)}
+                          className="flex min-h-11 flex-wrap items-center gap-3 rounded-2xl p-2.5 hover:bg-[#f7faf8]"
+                        >
+                          <Avatar name={m.name} size={42} />
+                          <span className="min-w-0 flex-1 text-[15px] font-bold break-words">
+                            {m.name}
+                          </span>
+                          <span className="text-[15px] text-brand-ink">
+                            <MoneyText value={m.contribution} />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title="No members found"
+                    description="Try a first name or another group."
+                  />
                 )}
-                href={href}
-              />
-            </Panel>
+              </Panel>
+            </div>
           </>
         ) : (
-          <EmptyState title="Group not found" />
+          <div className="ti-card">
+            <EmptyState
+              title="Group not found"
+              action={
+                <Link
+                  href={href("/groups")}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Back to groups
+                </Link>
+              }
+            />
+          </div>
         ))}
       {admin &&
         (screen === "record-deposit" || screen === "record-expense") && (
@@ -536,38 +735,7 @@ export function WorkspaceView({
             />
           </div>
         )}
-      {financial && (
-        <Panel
-          title={
-            kind === "deposit"
-              ? "Deposit history"
-              : kind === "expense"
-                ? "Expense history"
-                : "Transaction history"
-          }
-          description="Dates use Asia/Karachi. Totals are not recalculated from filtered or paginated rows."
-        >
-          <TransactionFilters
-            filters={query.filters}
-            onChange={(filters) => update({ filters })}
-            members={data.members}
-            groups={data.groups}
-            fixedKind={kind}
-            fixedMember={screen === "member-detail" ? id : undefined}
-            fixedGroup={screen === "group-detail" ? id : undefined}
-          />
-          <TransactionTable
-            rows={data.transactions.items}
-            canCorrect={admin}
-            onCorrect={setCorrection}
-          />
-          <Pagination
-            page={query.page}
-            total={data.transactions.total}
-            onChange={(page) => update({ page })}
-          />
-        </Panel>
-      )}
+      {screen !== "group-detail" && history}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">
           <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
