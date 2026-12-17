@@ -18,6 +18,7 @@ import {
   Wallet,
   UserRound,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { Audience, SelfView } from "@/lib/contracts";
 import { LogoMark } from "./logo-mark";
@@ -130,14 +131,16 @@ export function PortalShell({
           {preview ? " · preview" : ""}
         </p>
       </div>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         onClick={onLogout}
         aria-label={preview ? "Exit preview" : "Sign out"}
-        className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
+        className="text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
       >
         <LogOut aria-hidden className="size-[18px]" />
-      </button>
+      </Button>
     </div>
   );
   const bottom = [
@@ -170,14 +173,16 @@ export function PortalShell({
       <div className="min-w-0 lg:pl-[264px]">
         <header className="flex min-h-[76px] items-center justify-between gap-4 px-4 pt-3 sm:px-10">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
-              className="flex size-[46px] items-center justify-center rounded-full bg-card text-foreground shadow-card lg:hidden"
+              variant="ghost"
+              size="icon"
+              className="size-[46px] bg-card text-foreground shadow-card hover:bg-card lg:hidden"
               aria-label="Open navigation"
               onClick={() => setMobile(true)}
             >
               <Menu aria-hidden className="size-5" />
-            </button>
+            </Button>
             <span className="lg:hidden">
               <LogoMark size={36} />
             </span>
