@@ -1,5 +1,14 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import {
+  Ban,
+  CircleAlert,
+  LoaderCircle,
+  Pencil,
+  RotateCcw,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -10,7 +19,7 @@ import type {
   GroupView,
   RegistrationView,
 } from "@/lib/contracts";
-import { Field } from "./primitives";
+import { Field, IconBadge, type Tone } from "./primitives";
 import { MemberSelect } from "./financial-forms";
 export type AdminAction =
   | {
@@ -42,6 +51,15 @@ export function AdminActionDialog({
     member: "Edit member",
     group: "Edit group",
   };
+  const badges = {
+    approve: { icon: UserCheck, tone: "green" },
+    reject: { icon: UserX, tone: "red" },
+    suspend: { icon: Ban, tone: "red" },
+    restore: { icon: RotateCcw, tone: "green" },
+    member: { icon: Pencil, tone: "blue" },
+    group: { icon: Pencil, tone: "blue" },
+  } satisfies Record<AdminAction["kind"], { icon: unknown; tone: Tone }>;
+  const badge = badges[action.kind];
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -95,6 +113,7 @@ export function AdminActionDialog({
       description={action.record.name}
     >
       <form onSubmit={submit} className="grid gap-5">
+        <IconBadge icon={badge.icon} tone={badge.tone} />
         {action.kind === "approve" ? (
           <>
             <p className="text-sm leading-6 text-muted-foreground">
@@ -159,13 +178,24 @@ export function AdminActionDialog({
           </>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl bg-soft-red p-3.5 text-sm font-semibold text-soft-red-ink"
+          >
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 break-words">{error}</span>
           </p>
         )}
-        <Button type="submit" disabled={busy}>
-          {busy ? "Submitting…" : titles[action.kind]}
-        </Button>
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            variant={badge.tone === "red" ? "destructive" : "default"}
+            disabled={busy}
+          >
+            {busy && <LoaderCircle aria-hidden className="animate-spin" />}
+            {busy ? "Submitting…" : titles[action.kind]}
+          </Button>
+        </div>
       </form>
     </Dialog>
   );

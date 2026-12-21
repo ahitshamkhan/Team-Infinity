@@ -9,7 +9,17 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCheck, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  CircleAlert,
+  Hourglass,
+  LockKeyhole,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { SelfView } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
@@ -30,47 +40,61 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   const [timing, setTiming] = useState<Timing | null>(null);
   return (
     <ChallengeContext.Provider value={{ timing, setTiming }}>
-      <main className="grid min-h-dvh lg:grid-cols-[0.9fr_1.1fr]">
-        <aside className="relative flex flex-col justify-between bg-sidebar p-7 text-sidebar-foreground lg:p-12 xl:p-16">
-          <Link href="/login" className="w-fit">
-            <Brand />
+      <main className="flex min-h-dvh flex-col bg-background font-sans lg:flex-row lg:flex-wrap">
+        <aside className="relative flex flex-col overflow-hidden bg-primary px-5 py-4 text-white lg:min-h-dvh lg:flex-[1_1_480px] lg:p-12">
+          <span
+            aria-hidden
+            className="absolute -top-[140px] -right-[160px] size-[520px] rounded-full bg-brand opacity-55"
+          />
+          <span
+            aria-hidden
+            className="absolute -bottom-[120px] -left-[120px] size-[360px] rounded-full bg-brand opacity-45"
+          />
+          <Link
+            href="/"
+            className="relative w-fit"
+            aria-label="Team Infinity home"
+          >
+            <Brand tone="light" />
           </Link>
-          <div className="my-12 max-w-lg lg:my-20">
-            <p className="mb-5 text-xs font-medium tracking-[0.25em] text-sidebar-foreground/65">
-              A SHARED PURPOSE
-            </p>
-            <h1 className="font-heading text-4xl leading-tight sm:text-5xl">
+          <div className="relative mt-auto hidden max-w-[440px] lg:block">
+            <p className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.02em] sm:text-[44px]">
               Every contribution.
               <br />
               One collective.
-            </h1>
-            <p className="mt-6 max-w-md text-sm leading-7 text-sidebar-foreground/75">
+            </p>
+            <p className="mt-4 text-[17px] leading-relaxed font-medium text-[#e7f7ee]">
               A private workspace for transparent team finances. Keep
               contributions, expenses and decisions together in one clear
               record.
             </p>
-            <div className="mt-9 grid gap-4 text-sm">
+            <div className="mt-7 grid gap-3 rounded-[22px] bg-white/12 p-[18px]">
               {[
                 "One shared collective fund",
                 "Clear records for approved members",
                 "Verified administrator access",
               ].map((t) => (
-                <p key={t} className="flex items-center gap-3">
-                  <CheckCheck
-                    aria-hidden
-                    className="size-5 text-sidebar-foreground/70"
-                  />
+                <p
+                  key={t}
+                  className="flex items-center gap-3 text-[15px] font-bold"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-full bg-white text-primary">
+                    <CheckCheck
+                      aria-hidden
+                      className="size-[17px]"
+                      strokeWidth={2.2}
+                    />
+                  </span>
                   {t}
                 </p>
               ))}
             </div>
           </div>
-          <p className="hidden text-xs text-sidebar-foreground/60 lg:block">
-            Collective Finance Portal · PKR · Asia/Karachi
-          </p>
         </aside>
-        <section className="flex items-center justify-center p-6 py-12 sm:p-12">
-          <div className="w-full max-w-md">{children}</div>
+        <section className="flex flex-1 items-start justify-center px-4 py-6 sm:px-6 sm:py-12 lg:flex-[1_1_520px] lg:items-center">
+          <div className="w-full max-w-[460px] rounded-[28px] bg-card p-7 shadow-card sm:p-10">
+            {children}
+          </div>
         </section>
       </main>
     </ChallengeContext.Provider>
@@ -292,34 +316,103 @@ export function AuthScreen({
       setBusy(false);
     }
   }
+  const mismatch = error === "The passwords do not match.";
+  const invalidInput = "border-[#e5484d] ring-4 ring-[#e5484d]/10";
+  const credentialClass =
+    mode === "login" && error && !blocked ? invalidInput : undefined;
+  const closed =
+    profile?.status === "rejected" || profile?.status === "suspended";
+  const approved = profile?.status === "approved";
+  const errorBox = error ? (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-2xl bg-soft-red px-3.5 py-3 text-sm font-semibold text-soft-red-ink"
+    >
+      <CircleAlert aria-hidden className="mt-px size-[18px] shrink-0" />
+      <span>{error}</span>
+    </div>
+  ) : null;
   return (
     <>
-      <div className="mb-7">
-        <span className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          {mode === "verify" ? (
-            <ShieldCheck aria-hidden />
-          ) : (
-            <LockKeyhole aria-hidden />
-          )}
-        </span>
-        <h2 className="font-heading text-3xl">{titles[mode]}</h2>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+      <div className={mode === "pending" ? "mb-6 text-center" : "mb-6"}>
+        {mode === "pending" ? (
+          <span
+            className={`mb-[18px] inline-flex size-[76px] items-center justify-center rounded-full ${
+              approved
+                ? "bg-soft-green text-brand-ink"
+                : closed
+                  ? "bg-soft-red text-soft-red-ink"
+                  : "bg-soft-amber text-soft-amber-ink"
+            }`}
+          >
+            {approved ? (
+              <ShieldCheck aria-hidden className="size-[34px]" />
+            ) : closed ? (
+              <CircleAlert aria-hidden className="size-[34px]" />
+            ) : (
+              <Hourglass aria-hidden className="size-[34px]" />
+            )}
+          </span>
+        ) : (
+          <span className="mb-[18px] flex size-16 items-center justify-center rounded-full bg-soft-green text-brand-ink">
+            {mode === "verify" ? (
+              <Mail aria-hidden className="size-7" />
+            ) : (
+              <LockKeyhole aria-hidden className="size-7" />
+            )}
+          </span>
+        )}
+        <h2 className="text-[28px] font-extrabold tracking-[-0.02em]">
+          {titles[mode]}
+        </h2>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+          {mode === "pending" &&
+            (profile?.name
+              ? `Thanks, ${profile.name}. `
+              : "Thanks for registering. ")}
           {descriptions[mode]}
         </p>
       </div>
       {mode === "pending" ? (
         <div className="grid gap-5">
           {profile ? (
-            <div className="rounded-xl border bg-card p-5">
-              <p className="mb-3 break-words text-sm font-medium">
-                {profile.name}
-              </p>
-              <Badge
-                tone={profile.status === "approved" ? "success" : "warning"}
-              >
+            <div className="rounded-[20px] bg-background p-[18px]">
+              {!approved && !closed && (
+                <ol className="mb-4">
+                  {["Account created", "Email verified"].map((step) => (
+                    <li key={step} className="relative flex gap-3.5 pb-5">
+                      <span
+                        aria-hidden
+                        className="absolute top-10 bottom-0 left-[19px] w-0.5 bg-input"
+                      />
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft-green text-brand-ink">
+                        <Check aria-hidden className="size-[18px]" />
+                      </span>
+                      <p className="self-center text-[15px] font-bold">
+                        {step}
+                      </p>
+                    </li>
+                  ))}
+                  <li className="flex gap-3.5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft-amber">
+                      <span
+                        aria-hidden
+                        className="ti-pulse size-3 rounded-full bg-soft-amber-ink"
+                      />
+                    </span>
+                    <div className="self-center">
+                      <p className="text-[15px] font-bold">Admin approval</p>
+                      <p className="text-[13px] font-medium text-muted-foreground">
+                        Waiting
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+              )}
+              <Badge tone={approved ? "success" : "warning"}>
                 {profile.status}
               </Badge>
-              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 {profile.status === "approved"
                   ? "Your account is approved. Sign out and sign in again to open a full session."
                   : profile.status === "rejected"
@@ -330,17 +423,21 @@ export function AuthScreen({
               </p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-center text-sm text-muted-foreground">
               Account status is shown only after the secure service confirms
               your session.
             </p>
           )}
-          <Button onClick={status} disabled={busy}>
-            Refresh account status
-          </Button>
-          <Button variant="outline" onClick={logout} disabled={busy}>
-            Sign out
-          </Button>
+          {errorBox}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button variant="outline" onClick={status} disabled={busy}>
+              <RefreshCw aria-hidden />
+              Refresh account status
+            </Button>
+            <Button variant="ghost" onClick={logout} disabled={busy}>
+              Sign out
+            </Button>
+          </div>
         </div>
       ) : (
         <form onSubmit={submit} className="grid gap-5">
@@ -365,25 +462,48 @@ export function AuthScreen({
                 placeholder="you@example.com"
                 required
                 maxLength={254}
+                className={credentialClass}
               />
             </Field>
           )}
           {["verify", "reset-password"].includes(mode) && (
             <>
-              <Field label="Verification code" id="auth-code">
-                <Input
-                  id="auth-code"
-                  name="code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  minLength={6}
-                  maxLength={6}
-                  required
-                  placeholder="000000"
-                  className="text-center text-2xl tracking-[0.35em]"
-                />
+              <Field
+                label="Verification code"
+                id="auth-code"
+                hint="Paste the code or type it in."
+                error={mode === "verify" && error ? error : undefined}
+              >
+                <div className="relative h-16 overflow-clip [--box:min(44px,calc((100vw-118px)/6))] [--gap:6px] sm:[--box:56px] sm:[--gap:8px]">
+                  <Input
+                    id="auth-code"
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    minLength={6}
+                    maxLength={6}
+                    required
+                    placeholder="000000"
+                    className="peer absolute inset-y-0 left-0 z-10 h-16 w-[calc(var(--box)*7+var(--gap)*6)] rounded-none border-0 bg-transparent py-0 pr-0 pl-[calc((var(--box)-1ch)/2)] font-mono text-[26px] font-extrabold tracking-[calc(var(--box)+var(--gap)-1ch)] placeholder:text-transparent focus-visible:ring-0"
+                  />
+                  <div
+                    aria-hidden
+                    className={`flex gap-[var(--gap)] ${
+                      mode === "verify" && error
+                        ? "[&>span]:border-[#e5484d]"
+                        : "peer-focus-visible:[&>span]:border-brand"
+                    }`}
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <span
+                        key={i}
+                        className="h-16 w-[var(--box)] rounded-2xl border-2 border-input bg-card"
+                      />
+                    ))}
+                  </div>
+                </div>
               </Field>
               {timing && now > 0 && (
                 <p className="text-xs text-muted-foreground">
@@ -395,48 +515,73 @@ export function AuthScreen({
             </>
           )}
           {["login", "register", "reset-password"].includes(mode) && (
-            <Field
-              label={mode === "reset-password" ? "New password" : "Password"}
-              id="auth-password"
-              hint={mode !== "login" ? "Use 12 to 128 characters." : undefined}
+            <div
+              className={
+                mode === "register"
+                  ? "grid items-start gap-x-3 gap-y-5 sm:grid-cols-2"
+                  : "grid gap-5"
+              }
             >
-              <Input
+              <Field
+                label={mode === "reset-password" ? "New password" : "Password"}
                 id="auth-password"
-                name="password"
-                type="password"
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
+                hint={
+                  mode !== "login" ? "Use 12 to 128 characters." : undefined
                 }
-                required
-                minLength={mode === "login" ? 1 : 12}
-                maxLength={128}
-              />
-            </Field>
-          )}
-          {["register", "reset-password"].includes(mode) && (
-            <Field label="Confirm password" id="auth-confirm">
-              <Input
-                id="auth-confirm"
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={12}
-                maxLength={128}
-              />
-            </Field>
+              >
+                <Input
+                  id="auth-password"
+                  name="password"
+                  type="password"
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  required
+                  minLength={mode === "login" ? 1 : 12}
+                  maxLength={128}
+                  className={credentialClass}
+                />
+              </Field>
+              {["register", "reset-password"].includes(mode) && (
+                <Field
+                  label="Confirm password"
+                  id="auth-confirm"
+                  error={mismatch ? error : undefined}
+                >
+                  <Input
+                    id="auth-confirm"
+                    name="confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    className={mismatch ? invalidInput : undefined}
+                  />
+                </Field>
+              )}
+            </div>
           )}
           {mode === "login" && (
             <Link
               href="/forgot-password"
-              className="justify-self-end text-sm font-medium text-primary hover:underline"
+              className="-mt-2 justify-self-end text-sm font-semibold text-primary hover:underline"
             >
               Forgot password?
             </Link>
           )}
-          <Button type="submit" className="w-full" disabled={busy || !!blocked}>
+          {mode !== "verify" && !mismatch && errorBox}
+          <Button
+            type="submit"
+            size="lg"
+            className={`min-h-[54px] w-full ${busy ? "disabled:opacity-80" : ""}`}
+            disabled={busy || !!blocked}
+          >
+            {busy && <RefreshCw aria-hidden className="animate-spin" />}
             {busy
-              ? "Please wait…"
+              ? mode === "login"
+                ? "Signing in…"
+                : "Please wait…"
               : mode === "login"
                 ? "Sign in"
                 : mode === "register"
@@ -448,26 +593,22 @@ export function AuthScreen({
                       : "Reset password"}
           </Button>
           {["verify", "reset-password"].includes(mode) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || !!blocked || resendSeconds > 0}
-              onClick={resend}
-            >
-              {resendSeconds > 0
-                ? `Resend available in ${resendSeconds}s`
-                : "Resend code"}
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
+              <span>Didn’t get it?</span>
+              <Button
+                type="button"
+                variant="link"
+                className="px-0"
+                disabled={busy || !!blocked || resendSeconds > 0}
+                onClick={resend}
+              >
+                {resendSeconds > 0
+                  ? `Resend available in ${resendSeconds}s`
+                  : "Resend code"}
+              </Button>
+            </div>
           )}
         </form>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
-        >
-          {error}
-        </p>
       )}
       {!!blocked && (
         <p role="status" className="mt-3 text-sm text-muted-foreground">
@@ -478,17 +619,17 @@ export function AuthScreen({
       {notice && (
         <p
           role="status"
-          className="mt-5 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm"
+          className="mt-5 rounded-2xl bg-soft-green px-3.5 py-3 text-sm font-semibold text-brand-ink"
         >
           {notice}
         </p>
       )}
-      <div className="mt-7 border-t pt-6 text-center text-sm text-muted-foreground">
+      <div className="mt-6 text-center text-sm text-muted-foreground">
         {mode === "login" ? (
           <>
             New to the workspace?{" "}
             <Link
-              className="font-medium text-primary hover:underline"
+              className="font-bold text-primary hover:underline"
               href="/register"
             >
               Request an account
@@ -507,7 +648,7 @@ export function AuthScreen({
       {development && mode === "login" && (
         <Link
           href="/dev/preview/overview"
-          className="mt-5 block rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground hover:bg-muted"
+          className="mt-5 block rounded-full border-[1.5px] border-dashed border-[#dde3e0] p-3 text-center text-xs font-semibold text-muted-foreground hover:bg-background"
         >
           Open synthetic interface preview (development only)
         </Link>

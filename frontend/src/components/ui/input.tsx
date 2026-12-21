@@ -7,7 +7,7 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "flex min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive",
+        "flex min-h-[50px] py-2 w-full rounded-[14px] border-[1.5px] border-input bg-card px-4 text-[15px] font-medium text-foreground outline-none transition-shadow placeholder:font-normal placeholder:text-faint focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-[#e5484d] aria-invalid:ring-4 aria-invalid:ring-[#e5484d]/10",
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring",
+        "min-h-[50px] cursor-pointer py-2 w-full rounded-[14px] border-[1.5px] border-input bg-card px-4 text-[15px] font-medium text-foreground outline-none transition-shadow placeholder:font-normal placeholder:text-faint focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-[#e5484d] aria-invalid:ring-4 aria-invalid:ring-[#e5484d]/10",
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-ring",
+        "min-h-24 py-3 leading-relaxed w-full rounded-[14px] border-[1.5px] border-input bg-card px-4 text-[15px] font-medium text-foreground outline-none transition-shadow placeholder:font-normal placeholder:text-faint focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-[#e5484d] aria-invalid:ring-4 aria-invalid:ring-[#e5484d]/10",
         className,
       )}
       {...props}

@@ -19,6 +19,7 @@ import {
   financialWrite,
   groupView,
   memberView,
+  memberViews,
   summary,
   transactionView,
 } from "./services/finance";
@@ -325,14 +326,13 @@ export async function financeApi(c: Context, path: string) {
           groupId: p.group_id,
           name: { contains: p.q, mode: "insensitive" },
         };
-        const rows = await tx.member.findMany({
-          where,
-          orderBy: [{ name: "asc" }, { id: "asc" }],
-          skip: (p.page - 1) * p.page_size,
-          take: p.page_size,
-        });
         return {
-          items: await Promise.all(rows.map((r) => memberView(tx, r.id))),
+          items: await memberViews(
+            tx,
+            where,
+            (p.page - 1) * p.page_size,
+            p.page_size,
+          ),
           total: await tx.member.count({ where }),
           page: p.page,
           page_size: p.page_size,

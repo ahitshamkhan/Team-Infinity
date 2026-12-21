@@ -7,7 +7,8 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   CheckCheck,
-  ChevronRight,
+  Plus,
+  Home,
   Layers3,
   LayoutDashboard,
   LogOut,
@@ -20,22 +21,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { Audience, SelfView } from "@/lib/contracts";
+import { LogoMark } from "./logo-mark";
+import { Avatar } from "./primitives";
 
-export function Brand() {
+export function Brand({ tone = "dark" }: { tone?: "dark" | "light" }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-sidebar-foreground text-sidebar">
-        <Layers3 aria-hidden className="size-6" />
+    <span className="flex items-center gap-3">
+      <LogoMark size={42} />
+      <span
+        className={`text-[19px] font-extrabold tracking-[-0.01em] ${tone === "light" ? "text-white" : "text-foreground"}`}
+      >
+        Team Infinity
       </span>
-      <span>
-        <span className="block text-xl font-semibold tracking-tight">
-          Collective<span className="text-sidebar-foreground/60">.</span>
-        </span>
-        <span className="block text-[10px] font-medium tracking-[0.2em] opacity-75">
-          TEAM FINANCE
-        </span>
-      </span>
-    </div>
+    </span>
   );
 }
 const shared = [
@@ -77,119 +75,150 @@ export function PortalShell({
   onLogout: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
-  const nav = (
-    <>
-      <p className="mb-3 px-3 text-[10px] font-semibold tracking-widest text-sidebar-foreground/65">
-        WORKSPACE
-      </p>
-      <nav aria-label="Workspace" className="grid gap-1">
-        {shared.map(renderNavItem)}
-      </nav>
-      {audience === "admin" && (
-        <>
-          <p className="mt-7 mb-3 px-3 text-[10px] font-semibold tracking-widest text-sidebar-foreground/65">
-            ADMINISTRATION
-          </p>
-          <nav aria-label="Administration" className="grid gap-1">
-            {admin.map(renderNavItem)}
-          </nav>
-        </>
-      )}
-    </>
-  );
+  const isAdmin = audience === "admin";
+  const role = isAdmin ? "Administrator" : "Member";
+  function isActive(route: string) {
+    return (
+      path === route || (route !== "/admin" && path.startsWith(route + "/"))
+    );
+  }
   function renderNavItem({
     href: route,
     title: label,
     icon: Icon,
   }: (typeof shared)[number]) {
-    const active =
-      path === route || (route !== "/admin" && path.startsWith(route + "/"));
+    const active = isActive(route);
     return (
       <Link
         key={route}
         href={href(route)}
         onClick={() => setMobile(false)}
         aria-current={active ? "page" : undefined}
-        className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"}`}
+        className={`flex min-h-12 items-center gap-3.5 rounded-full px-4 text-[15px] font-bold transition-colors ${active ? "bg-primary text-white shadow-[0_8px_20px_rgba(12,127,69,0.22)]" : "text-muted-foreground hover:bg-[#f1f5f3] hover:text-foreground"}`}
       >
-        <Icon aria-hidden className="size-[18px]" />
+        <Icon aria-hidden className="size-5" strokeWidth={2} />
         {label}
-        {active && <ChevronRight aria-hidden className="ml-auto size-4" />}
       </Link>
     );
   }
+  const nav = (
+    <>
+      <p className="mb-2 px-4 text-[11px] font-bold tracking-[0.14em] text-faint">
+        WORKSPACE
+      </p>
+      <nav aria-label="Workspace" className="grid gap-1.5">
+        {shared.map(renderNavItem)}
+      </nav>
+      {isAdmin && (
+        <>
+          <p className="mt-6 mb-2 px-4 text-[11px] font-bold tracking-[0.14em] text-faint">
+            ADMINISTRATION
+          </p>
+          <nav aria-label="Administration" className="grid gap-1.5">
+            {admin.map(renderNavItem)}
+          </nav>
+        </>
+      )}
+    </>
+  );
+  const userCard = (
+    <div className="flex items-center gap-3 rounded-[20px] bg-background p-3.5">
+      <Avatar name={profile.name} size={42} src={profile.avatar_url} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-extrabold">{profile.name}</p>
+        <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
+          {role}
+          {preview ? " · preview" : ""}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        onClick={onLogout}
+        aria-label={preview ? "Exit preview" : "Sign out"}
+        className="text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
+      >
+        <LogOut aria-hidden className="size-[18px]" />
+      </Button>
+    </div>
+  );
+  const bottom = [
+    { route: "/overview", label: "Overview", icon: Home },
+    { route: "/groups", label: "Groups", icon: Layers3 },
+    { route: "/ledger", label: "Ledger", icon: BookOpen },
+    { route: "/account", label: "My account", icon: UserRound },
+  ];
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh bg-background font-sans text-foreground">
       <a
         href="#main-content"
-        className="sr-only z-[60] rounded-lg bg-card p-4 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-[60] rounded-full bg-card px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
-        <div className="px-7 py-8">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col bg-card px-5 pt-7 pb-6 shadow-[1px_0_0_#edf0ee] lg:flex">
+        <Link
+          href={href("/overview")}
+          className="mb-7 px-2"
+          aria-label="Team Infinity overview"
+        >
           <Brand />
-        </div>
-        <div className="flex-1 overflow-y-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        </Link>
+        <div className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {nav}
         </div>
-        <div className="border-t border-sidebar-border p-5">
-          <div className="rounded-xl border border-sidebar-border p-4">
-            <ShieldCheck aria-hidden className="mb-2 size-5" />
-            <p className="text-sm font-medium">One fund. Clear records.</p>
-            <p className="mt-1 text-xs leading-5 text-sidebar-foreground/75">
-              Shared visibility for every approved team member.
-            </p>
-          </div>
-        </div>
+        <div className="pt-5">{userCard}</div>
       </aside>
-      <div className="min-w-0 lg:pl-64">
-        <header className="flex min-h-20 items-center justify-between gap-4 border-b bg-card px-4 sm:px-8">
+      <div className="min-w-0 lg:pl-[264px]">
+        <header className="flex min-h-[76px] items-center justify-between gap-4 px-4 pt-3 sm:px-10">
           <div className="flex items-center gap-3">
             <Button
-              variant="outline"
+              type="button"
+              variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="size-[46px] bg-card text-foreground shadow-card hover:bg-card lg:hidden"
               aria-label="Open navigation"
               onClick={() => setMobile(true)}
             >
-              <Menu />
+              <Menu aria-hidden className="size-5" />
             </Button>
-            <p className="text-sm text-muted-foreground">
-              Workspace <span className="mx-2">/</span>
-              <span className="font-medium text-foreground">{title}</span>
+            <span className="lg:hidden">
+              <LogoMark size={36} />
+            </span>
+            <p className="hidden text-sm font-semibold text-muted-foreground sm:block">
+              Workspace <span className="mx-2 text-faint">/</span>
+              <span className="font-bold text-foreground">{title}</span>
             </p>
           </div>
           <Link
             href={href("/account")}
-            className="flex min-h-11 items-center gap-3 rounded-lg p-1.5 hover:bg-muted"
+            className="flex min-h-11 items-center gap-3 rounded-full py-1 pr-1 pl-4 hover:bg-card"
           >
             <span className="hidden text-right sm:block">
-              <span className="block text-sm font-semibold">
+              <span className="block text-sm font-extrabold">
                 {profile.name}
               </span>
-              <span className="text-xs text-muted-foreground">
-                {audience === "admin" ? "FYP Lead" : "Member"}
+              <span className="text-xs font-semibold text-muted-foreground">
+                {role}
                 {preview ? " · preview" : ""}
               </span>
             </span>
-            <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <UserRound aria-hidden className="size-5" />
-              <span className="sr-only">My account</span>
-            </span>
+            <Avatar name={profile.name} size={46} src={profile.avatar_url} />
+            <span className="sr-only">My account</span>
           </Link>
         </header>
         {preview && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-warning/25 bg-warning/10 px-4 py-3 text-sm sm:px-8">
+          <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-soft-amber px-5 py-3 text-sm text-soft-amber-ink sm:mx-10">
             <p>
               <strong>Development preview.</strong> All people and amounts are
               synthetic. Nothing is saved.
             </p>
-            <label className="flex items-center gap-2 text-xs font-medium">
+            <label className="flex items-center gap-2 text-xs font-bold">
               Preview audience
               <select
                 aria-label="Preview audience"
-                className="min-h-11 rounded-lg border border-input bg-card px-3"
+                className="min-h-11 rounded-full border-[1.5px] border-[#e8d8a8] bg-card px-4 text-foreground"
                 value={audience}
                 onChange={(e) => onAudience?.(e.target.value as Audience)}
               >
@@ -201,27 +230,72 @@ export function PortalShell({
         )}
         <main
           id="main-content"
-          className="mx-auto max-w-screen-2xl p-4 py-7 sm:p-8"
+          className="mx-auto w-full max-w-[1360px] px-4 pt-6 pb-32 sm:px-10"
         >
           {children}
         </main>
-        <footer className="mx-4 flex flex-wrap items-center justify-between gap-3 border-t py-5 text-xs text-muted-foreground sm:mx-8">
-          <span>Collective · Team finance workspace</span>
-          <Button variant="ghost" onClick={onLogout}>
-            <LogOut aria-hidden className="size-4" />
-            {preview ? "Exit preview" : "Sign out"}
-          </Button>
-        </footer>
       </div>
-      <Dialog
-        open={mobile}
-        onOpenChange={setMobile}
-        title="Workspace navigation"
+      {isAdmin && (
+        <Link
+          href={href("/admin/expenses")}
+          aria-label="Add expense"
+          className="fixed right-10 bottom-9 z-30 hidden h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-white shadow-[0_10px_28px_rgba(12,127,69,0.35)] hover:bg-primary-hover lg:inline-flex"
+        >
+          <span className="pl-2">Add</span>
+          <span className="flex size-9 items-center justify-center rounded-full bg-white text-primary">
+            <Plus aria-hidden className="size-5" strokeWidth={2.6} />
+          </span>
+        </Link>
+      )}
+      <nav
+        aria-label="Quick navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[84px] items-center justify-between rounded-t-[28px] bg-card px-5 pb-3 shadow-[0_-8px_30px_rgba(16,24,20,0.08)] lg:hidden"
       >
-        <div className="rounded-xl bg-sidebar p-4 text-sidebar-foreground">
-          {nav}
+        {bottom.slice(0, 2).map((b) => renderBottom(b))}
+        {isAdmin ? (
+          <Link
+            href={href("/admin/expenses")}
+            aria-label="Add expense"
+            className="-mt-1.5 inline-flex h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-white shadow-[0_10px_28px_rgba(12,127,69,0.35)]"
+          >
+            Add
+            <span className="flex size-9 items-center justify-center rounded-full bg-white text-primary">
+              <Plus aria-hidden className="size-5" strokeWidth={2.6} />
+            </span>
+          </Link>
+        ) : (
+          renderBottom({ route: "/members", label: "Members", icon: Users })
+        )}
+        {bottom.slice(2).map((b) => renderBottom(b))}
+      </nav>
+      <Dialog open={mobile} onOpenChange={setMobile} title="Navigation">
+        <div className="grid gap-5">
+          <div>{nav}</div>
+          {userCard}
         </div>
       </Dialog>
     </div>
   );
+  function renderBottom(b: {
+    route: string;
+    label: string;
+    icon: typeof Home;
+  }) {
+    const active = isActive(b.route);
+    return (
+      <Link
+        key={b.route}
+        href={href(b.route)}
+        aria-label={b.label}
+        aria-current={active ? "page" : undefined}
+        className={`flex size-12 flex-col items-center justify-center gap-0.5 rounded-full ${active ? "text-primary" : "text-faint"}`}
+      >
+        <b.icon aria-hidden className="size-[22px]" strokeWidth={2.2} />
+        <span
+          aria-hidden
+          className={`size-[5px] rounded-full ${active ? "bg-primary" : "bg-transparent"}`}
+        />
+      </Link>
+    );
+  }
 }

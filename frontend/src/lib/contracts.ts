@@ -6,6 +6,7 @@ export interface SelfView {
   role: Audience;
   status: string;
   member_id: string | null;
+  avatar_url: string | null;
   session_kind: "full" | "status";
   session_expires_at: string;
 }
@@ -23,6 +24,7 @@ export interface MemberView {
   name: string;
   current_group: Pick<GroupView, "id" | "code" | "name">;
   contribution: string;
+  avatar_url: string | null;
   version: number;
 }
 export interface TransactionView {

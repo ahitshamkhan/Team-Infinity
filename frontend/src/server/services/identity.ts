@@ -5,6 +5,7 @@ import { mutate } from "../db/mutation";
 import { getPrisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
 import { hashPassword, verifyPassword, needsRehash } from "../auth/password";
+import { checkRateLimit, RATE_LIMITS } from "../auth/rate-limit";
 import { signToken } from "../auth/jwt";
 import { getEnv } from "../config/env";
 import { consumeChallenge, startChallenge, throttle } from "./otp";
@@ -52,6 +53,23 @@ export function registrationView(u: User) {
     review_reason: u.reviewReason,
   };
 }
+export const ALLOWED_AVATAR_MIMES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+export type AvatarMime = (typeof ALLOWED_AVATAR_MIMES)[number];
+const MAX_AVATAR_BYTES = 300 * 1024;
+
+export function avatarUrl(
+  userId: string | null | undefined,
+  version: number | null | undefined,
+): string | null {
+  return userId && version != null
+    ? `/api/v1/avatars/${userId}?v=${version}`
+    : null;
+}
+
 export async function authority(
   tx: Tx,
   sessionId: string,
@@ -59,7 +77,13 @@ export async function authority(
 ) {
   const s = await tx.session.findUnique({
     where: { id: sessionId },
-    include: { user: true },
+    include: {
+      user: {
+        include: {
+          avatar: { select: { version: true } },
+        },
+      },
+    },
   });
   if (
     !s ||
@@ -107,13 +131,14 @@ export function selfView(a: Awaited<ReturnType<typeof authority>>) {
     status: a.user.status,
     role: a.isAdmin ? "admin" : "member",
     member_id: a.user.memberId,
+    avatar_url: avatarUrl(a.user.id, a.user.avatar?.version),
     session_kind: a.session.kind,
     session_expires_at: a.session.expiresAt.toISOString(),
   };
 }
 async function establish(
   tx: Tx,
-  u: User,
+  u: User & { avatar: { version: number } | null },
   admin: boolean,
   previousSession?: string,
 ) {
@@ -198,7 +223,10 @@ export async function login(
     ? await hashPassword(input.password)
     : undefined;
   const result = await mutate(async (tx) => {
-    const u = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
+    const u = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { avatar: { select: { version: true } } },
+    });
     if (u.passwordHash !== user.passwordHash)
       throw AppError.unauthorized("Invalid credentials.");
     if (u.status === "suspended")
@@ -257,7 +285,7 @@ export async function verifyOtp(
     ["registration", "admin_login"],
     ip,
     async (tx, row) => {
-      let u = await tx.user.findUniqueOrThrow({ where: { id: row.userId } });
+      const u = await tx.user.findUniqueOrThrow({ where: { id: row.userId } });
       const admin = row.purpose === "admin_login";
       if (admin) {
         if (
@@ -269,24 +297,25 @@ export async function verifyOtp(
         )
           throw AppError.forbidden();
       } else if (u.status !== "unverified") throw AppError.forbidden();
-      u = await tx.user.update({
+      const updated = await tx.user.update({
         where: { id: u.id },
         data: {
           emailVerifiedAt: u.emailVerifiedAt ?? new Date(),
           ...(admin ? {} : { status: "pending" }),
           version: { increment: 1 },
         },
+        include: { avatar: { select: { version: true } } },
       });
-      const session = await establish(tx, u, admin, previousSession);
+      const session = await establish(tx, updated, admin, previousSession);
       await audit(
         tx,
-        u,
+        updated,
         admin ? "admin.login" : "registration.verify",
         "user",
-        u.id,
+        updated.id,
         requestId,
         undefined,
-        { status: u.status },
+        { status: updated.status },
       );
       return session;
     },
@@ -462,4 +491,153 @@ export async function reviewUser(
     );
     return registrationView(updated);
   });
+}
+
+const MAGIC_VALIDATORS: Record<AvatarMime, (buf: Buffer) => boolean> = {
+  "image/jpeg": (buf) =>
+    buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff,
+  "image/png": (buf) =>
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a,
+  "image/webp": (buf) =>
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP",
+};
+
+function decodeAndValidateAvatar(
+  image: string,
+  mime: AvatarMime,
+): Uint8Array<ArrayBuffer> {
+  const normalized = image.trim();
+  if (
+    !normalized ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      normalized,
+    )
+  ) {
+    throw AppError.validation({
+      image: ["Image must be a valid base64-encoded string."],
+    });
+  }
+  const bytes = Buffer.from(normalized, "base64");
+  if (bytes.toString("base64") !== normalized) {
+    throw AppError.validation({
+      image: ["Image must be a valid base64-encoded string."],
+    });
+  }
+  if (bytes.length === 0) {
+    throw AppError.validation({ image: ["Image cannot be empty."] });
+  }
+  if (bytes.length > MAX_AVATAR_BYTES) {
+    throw AppError.validation({
+      image: ["Image must be at most 300 KB."],
+    });
+  }
+  if (!MAGIC_VALIDATORS[mime](bytes)) {
+    throw AppError.validation({
+      image: ["Image file signature does not match the declared MIME type."],
+    });
+  }
+  return new Uint8Array(bytes);
+}
+
+async function throttleAvatarWrite(userId: string, ip: string) {
+  const results = await Promise.all([
+    checkRateLimit(RATE_LIMITS.avatarWrite.account, userId),
+    checkRateLimit(RATE_LIMITS.avatarWrite.ip, ip),
+  ]);
+  const denied = results.find((r) => !r.allowed);
+  if (denied) throw AppError.rateLimited(denied.retryAfterSeconds);
+}
+
+export async function upsertAvatar(
+  sessionId: string,
+  input: { image: string; mime: AvatarMime },
+  ip: string,
+  requestId: string,
+) {
+  const a = await authority(getPrisma(), sessionId, "member");
+  await throttleAvatarWrite(a.user.id, ip);
+  const bytes = decodeAndValidateAvatar(input.image, input.mime);
+  return mutate(async (tx) => {
+    const locked = await authority(tx, sessionId, "member");
+    const existing = await tx.userAvatar.findUnique({
+      where: { userId: locked.user.id },
+      select: { mime: true, version: true },
+    });
+    const saved = await tx.userAvatar.upsert({
+      where: { userId: locked.user.id },
+      create: {
+        userId: locked.user.id,
+        mime: input.mime,
+        bytes,
+        version: 1,
+      },
+      update: {
+        mime: input.mime,
+        bytes,
+        version: { increment: 1 },
+      },
+      select: { userId: true, mime: true, version: true },
+    });
+    await audit(
+      tx,
+      locked.user,
+      "profile.avatar.update",
+      "user",
+      locked.user.id,
+      requestId,
+      existing ? { mime: existing.mime, version: existing.version } : undefined,
+      { mime: saved.mime, version: saved.version },
+    );
+    return {
+      avatar_url: avatarUrl(saved.userId, saved.version),
+      version: saved.version,
+    };
+  });
+}
+
+export async function deleteAvatar(
+  sessionId: string,
+  ip: string,
+  requestId: string,
+) {
+  const a = await authority(getPrisma(), sessionId, "member");
+  await throttleAvatarWrite(a.user.id, ip);
+  await mutate(async (tx) => {
+    const locked = await authority(tx, sessionId, "member");
+    const existing = await tx.userAvatar.findUnique({
+      where: { userId: locked.user.id },
+      select: { mime: true, version: true },
+    });
+    if (!existing) return;
+    await tx.userAvatar.delete({ where: { userId: locked.user.id } });
+    await audit(
+      tx,
+      locked.user,
+      "profile.avatar.delete",
+      "user",
+      locked.user.id,
+      requestId,
+      { mime: existing.mime, version: existing.version },
+      undefined,
+    );
+  });
+}
+
+export async function getAvatar(userId: string) {
+  const avatar = await getPrisma().userAvatar.findUnique({
+    where: { userId },
+    select: { mime: true, bytes: true, version: true },
+  });
+  if (!avatar) throw AppError.notFound();
+  return avatar;
 }

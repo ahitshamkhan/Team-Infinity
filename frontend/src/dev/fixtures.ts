@@ -28,6 +28,7 @@ const members = Array.from({ length: 26 }, (_, i) => ({
     name: groups[i % 10].name,
   },
   contribution: amounts[i] || "0.00",
+  avatar_url: null,
   version: 1,
 }));
 const base = {
@@ -111,6 +112,7 @@ export const fixtureProfile: SelfView = {
   role: "admin",
   status: "approved",
   member_id: members[0].id,
+  avatar_url: null,
   session_kind: "full",
   session_expires_at: "2026-11-25T12:00:00Z",
 };
