@@ -192,7 +192,7 @@ export async function memberDues(tx: Tx, memberId: string | null) {
   return { rows, still_owed: me.still_owed };
 }
 
-const auditView = (f: {
+export const fundAuditView = (f: {
   name: string;
   perPersonAmount: Prisma.Decimal | null;
   appliesTo: string;
@@ -252,7 +252,7 @@ export async function createFund(
       row.id,
       requestId,
       undefined,
-      auditView(row),
+      fundAuditView(row),
     );
     return view(tx, row.id);
   });
@@ -301,8 +301,8 @@ export async function updateFund(
       "fund",
       id,
       requestId,
-      auditView(old),
-      auditView(row),
+      fundAuditView(old),
+      fundAuditView(row),
     );
     return view(tx, id);
   });

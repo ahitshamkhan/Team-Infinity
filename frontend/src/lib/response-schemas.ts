@@ -97,7 +97,12 @@ const fund = z
     balance_left: amount,
   })
   .strict();
-const extensionStatus = z.enum(["pending", "approved", "rejected", "cancelled"]);
+const extensionStatus = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "cancelled",
+]);
 const fundPerson = z
   .object({
     member_id: id,
@@ -116,17 +121,31 @@ const notice = z
     title: z.string(),
     body: z.string(),
     kind: z.enum(["payment_due", "purchase", "general"]),
+    items: z.string().nullable(),
     fund_id: id.nullable(),
     fund_name: z.string().nullable(),
     amount: amount.nullable(),
+    total_cost: amount.nullable(),
+    per_person_amount: amount.nullable(),
+    purchase_at: z.string().nullable(),
     due_at: z.string().nullable(),
-    audience: z.enum(["everyone", "fund_members"]),
+    audience: z.enum(["everyone", "groups", "fund_members"]),
+    groups: z.array(
+      z.object({ id, code: z.string(), name: z.string() }).strict(),
+    ),
     important: z.boolean(),
     email_sent_at: z.string().nullable(),
     created_by: id,
     created_at: z.string(),
     archived_at: z.string().nullable(),
     version: z.number().int(),
+    applies_to_me: z.boolean(),
+    my_owed: amount.nullable(),
+    my_status: z.enum(["owes", "paid", "not_included", "extended"]),
+    progress: z
+      .object({ collected: amount, expected: amount })
+      .strict()
+      .nullable(),
   })
   .strict();
 const notification = z
@@ -284,7 +303,10 @@ export function parseResponse(
   )
     schema = fund;
   else if (route === "/notices") schema = page(notice);
-  else if (route === "/admin/notices" || /^\/admin\/notices\/[^/]+$/.test(route))
+  else if (
+    route === "/admin/notices" ||
+    /^\/admin\/notices\/[^/]+$/.test(route)
+  )
     schema = notice;
   else if (route === "/me/notifications") schema = page(notification);
   else if (route === "/me/notifications/count")

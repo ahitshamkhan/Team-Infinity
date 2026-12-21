@@ -101,7 +101,7 @@ export function ExtensionControl({
   );
 }
 
-function ExtensionDialog({
+export function ExtensionDialog({
   row,
   preview,
   onClose,

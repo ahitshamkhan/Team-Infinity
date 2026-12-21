@@ -64,6 +64,7 @@ import {
 } from "./fund-screens";
 import { ManageFundsPanel } from "./fund-admin";
 import { NoticeCards, NoticeSlim } from "./notice-banner";
+import { UpcomingPurchasesCard } from "./upcoming-purchases";
 import { NotificationBell, NotificationsScreen } from "./notifications-ui";
 import { ManageNoticesPanel } from "./notice-admin";
 import { ExtensionsPanel } from "./extension-admin";
@@ -494,6 +495,12 @@ export function WorkspaceView({
               </div>
             </Panel>
           )}
+          <UpcomingPurchasesCard
+            notices={data.notices?.items ?? []}
+            dues={data.dues}
+            preview={preview}
+            onChanged={onRefresh}
+          />
           {((profile.member_id && data.dues) || (admin && data.funds)) && (
             <div
               className={`mb-7 grid items-start gap-5 ${
@@ -869,6 +876,8 @@ export function WorkspaceView({
         <ManageNoticesPanel
           notices={data.notices ?? blankNotices}
           funds={fundList}
+          groups={data.groups}
+          memberTotal={data.members.length}
           preview={preview}
           onSaved={saved}
         />

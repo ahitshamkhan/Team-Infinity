@@ -121,17 +121,29 @@ export interface NoticeView {
   title: string;
   body: string;
   kind: "payment_due" | "purchase" | "general";
+  /** One item per line. */
+  items: string | null;
   fund_id: string | null;
   fund_name: string | null;
   amount: string | null;
+  total_cost: string | null;
+  per_person_amount: string | null;
+  purchase_at: string | null;
   due_at: string | null;
-  audience: "everyone" | "fund_members";
+  audience: "everyone" | "groups" | "fund_members";
+  groups: { id: string; code: string; name: string }[];
   important: boolean;
   email_sent_at: string | null;
   created_by: string;
   created_at: string;
   archived_at: string | null;
   version: number;
+  /** The signed-in member is part of the audience (administrator rights ignored). */
+  applies_to_me: boolean;
+  /** Still owed into the linked fund; null when there is no fund or the member is not in it. */
+  my_owed: string | null;
+  my_status: "owes" | "paid" | "not_included" | "extended";
+  progress: { collected: string; expected: string } | null;
 }
 export interface NotificationView {
   id: string;

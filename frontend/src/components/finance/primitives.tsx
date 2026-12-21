@@ -176,7 +176,7 @@ export function Badge({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "neutral" | "success" | "warning" | "danger";
+  tone?: "neutral" | "success" | "warning" | "danger" | "info";
 }) {
   const cls =
     tone === "success"
@@ -185,7 +185,9 @@ export function Badge({
         ? toneClass.amber
         : tone === "danger"
           ? toneClass.red
-          : toneClass.grey;
+          : tone === "info"
+            ? toneClass.blue
+            : toneClass.grey;
   return (
     <span
       className={`inline-flex h-[26px] items-center rounded-full px-[11px] text-xs font-bold whitespace-nowrap ${cls}`}

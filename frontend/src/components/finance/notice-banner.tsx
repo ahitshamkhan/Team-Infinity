@@ -21,7 +21,7 @@ const kindIcon: Record<NoticeView["kind"], LucideIcon> = {
 const DISMISS_KEY = "ti-dismissed-notices";
 
 /** Re-renders on an interval, only after mount so server and client markup agree. */
-function useNow(ms: number) {
+export function useNow(ms: number) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const tick = () => setNow(new Date());

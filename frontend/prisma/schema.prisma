@@ -20,6 +20,7 @@ model Group {
 
   members      Member[]
   transactions Transaction[]
+  notices      NoticeGroup[]
 
   @@map("groups")
 }
@@ -322,6 +323,10 @@ model Notice {
   fundId      String?   @map("fund_id") @db.Uuid
   amount      Decimal?  @db.Decimal(14, 2)
   dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  purchaseAt  DateTime? @map("purchase_at") @db.Timestamptz(6)
+  items       String?   @db.VarChar(2000)
+  totalCost   Decimal?  @map("total_cost") @db.Decimal(14, 2)
+  perPersonAmount Decimal? @map("per_person_amount") @db.Decimal(14, 2)
   audience    String    @db.VarChar(16)
   important   Boolean   @default(true)
   emailSentAt DateTime? @map("email_sent_at") @db.Timestamptz(6)
@@ -332,10 +337,24 @@ model Notice {
 
   fund    Fund? @relation(fields: [fundId], references: [id], onDelete: Restrict)
   creator User  @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  groups  NoticeGroup[]
 
   @@index([archivedAt, dueAt])
+  @@index([archivedAt, purchaseAt])
   @@index([fundId])
   @@map("notices")
+}
+
+model NoticeGroup {
+  noticeId String @map("notice_id") @db.Uuid
+  groupId  String @map("group_id") @db.Uuid
+
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@id([noticeId, groupId])
+  @@index([groupId])
+  @@map("notice_groups")
 }
 
 // ======================================================

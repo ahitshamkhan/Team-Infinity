@@ -8,14 +8,21 @@ import {
   Plus,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { FundView, NoticeView, PageResult } from "@/lib/contracts";
+import type {
+  FundView,
+  GroupView,
+  NoticeView,
+  PageResult,
+} from "@/lib/contracts";
 import { dueToInput, inputToDue } from "@/lib/fund-format";
 import { money } from "@/lib/money";
-import { displayNoticeDue } from "@/lib/notice-format";
+import { displayNoticeDue, suggestPerPerson } from "@/lib/notice-format";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { useNow } from "./notice-banner";
 import { Badge, EmptyState, Field, IconBadge, Panel } from "./primitives";
+import { UpcomingItem } from "./upcoming-purchases";
 
 const TH =
   "h-12 px-[18px] text-[12px] font-extrabold tracking-[0.04em] whitespace-nowrap text-faint uppercase";
@@ -46,11 +53,15 @@ type Dialogs =
 export function ManageNoticesPanel({
   notices,
   funds,
+  groups,
+  memberTotal,
   preview,
   onSaved,
 }: {
   notices: PageResult<NoticeView>;
   funds: FundView[];
+  groups: GroupView[];
+  memberTotal: number;
   preview: boolean;
   onSaved: () => void;
 }) {
@@ -118,7 +129,9 @@ export function ManageNoticesPanel({
                     <td className={`${TD} whitespace-nowrap`}>
                       {n.audience === "everyone"
                         ? "Everyone"
-                        : `Members of ${n.fund_name ?? "a fund"}`}
+                        : n.audience === "groups"
+                          ? `Groups: ${n.groups.map((g) => g.code).join(", ")}`
+                          : `Members of ${n.fund_name ?? "a fund"}`}
                     </td>
                     <td
                       className={`${TD} text-right whitespace-nowrap tabular-nums`}
@@ -185,6 +198,8 @@ export function ManageNoticesPanel({
         <NoticeFormDialog
           notice={dialog.notice}
           funds={funds}
+          groups={groups}
+          memberTotal={memberTotal}
           preview={preview}
           onClose={() => setDialog(null)}
           onSaved={onSaved}
@@ -205,45 +220,97 @@ export function ManageNoticesPanel({
 function NoticeFormDialog({
   notice,
   funds,
+  groups,
+  memberTotal,
   preview,
   onClose,
   onSaved,
 }: {
   notice?: NoticeView;
   funds: FundView[];
+  groups: GroupView[];
+  memberTotal: number;
   preview: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [kind, setKind] = useState<NoticeView["kind"]>(
+    notice?.kind ?? "general",
+  );
+  const [fundId, setFundId] = useState(notice?.fund_id ?? "");
+  const [title, setTitle] = useState(notice?.title ?? "");
+  const [text, setText] = useState(notice?.body ?? "");
+  const [items, setItems] = useState(notice?.items ?? "");
+  const [amount, setAmount] = useState(notice?.amount ?? "");
+  const [total, setTotal] = useState(notice?.total_cost ?? "");
+  const [each, setEach] = useState(notice?.per_person_amount ?? "");
+  const [eachTouched, setEachTouched] = useState(!!notice?.per_person_amount);
+  const [purchaseAt, setPurchaseAt] = useState(
+    dueToInput(notice?.purchase_at ?? null),
+  );
+  const [dueAt, setDueAt] = useState(dueToInput(notice?.due_at ?? null));
   const [audience, setAudience] = useState(notice?.audience ?? "everyone");
+  const [groupIds, setGroupIds] = useState<string[]>(
+    notice?.groups.map((g) => g.id) ?? [],
+  );
+  const [fundToggle, setFundToggle] = useState<boolean | null>(null);
+  const [important, setImportant] = useState(notice?.important ?? true);
+  const [email, setEmail] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const now = useNow(60_000);
+
+  const people =
+    audience === "everyone"
+      ? memberTotal
+      : audience === "groups"
+        ? groups
+            .filter((g) => groupIds.includes(g.id))
+            .reduce((n, g) => n + g.member_count, 0)
+        : (funds.find((f) => f.id === fundId)?.member_count ?? 0);
+  const suggestion = suggestPerPerson(total, people);
+  const eachValue = eachTouched ? each : (suggestion ?? each);
+  const collects = kind === "purchase" || kind === "payment_due";
+  const canCreateFund =
+    !notice?.fund_id && collects && audience !== "fund_members" && !fundId;
+  const createFund =
+    canCreateFund &&
+    (fundToggle ?? (AMOUNT.test(eachValue) && Number(eachValue) > 0));
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    const f = new FormData(e.currentTarget);
-    const get = (k: string) => String(f.get(k) ?? "").trim();
-    const amount = get("amount");
-    const fundId = get("fund_id");
-    if (!get("title")) return setError("Enter a title.");
-    if (!get("body")) return setError("Enter a message.");
-    if (amount && (!AMOUNT.test(amount) || Number(amount) <= 0))
+    const money = (v: string) => !v || (AMOUNT.test(v) && Number(v) > 0);
+    if (!title.trim()) return setError("Enter a title.");
+    if (!text.trim()) return setError("Enter a message.");
+    if (![amount, total, eachValue].every(money))
       return setError(
         "Enter a positive PKR amount with no more than two decimal places, or leave it blank.",
       );
     if (audience === "fund_members" && !fundId)
       return setError("Choose the fund whose members should see this notice.");
+    if (audience === "groups" && !groupIds.length)
+      return setError("Choose at least one group.");
+    if (createFund && !eachValue)
+      return setError(
+        "Enter what each person pays to collect through a new fund.",
+      );
     if (preview) return setError("Preview only. No notice was saved.");
-    const email = f.get("send_email") === "on";
     const body = {
-      title: get("title"),
-      body: get("body"),
-      kind: get("kind"),
+      title: title.trim(),
+      body: text.trim(),
+      kind,
+      items: items.trim() || null,
       fund_id: fundId || null,
-      amount: amount || null,
-      due_at: inputToDue(get("due_at")),
+      amount: amount.trim() || null,
+      total_cost: total.trim() || null,
+      per_person_amount: eachValue.trim() || null,
+      purchase_at: inputToDue(purchaseAt),
+      due_at: inputToDue(dueAt),
       audience,
-      important: f.get("important") === "on",
+      group_ids: audience === "groups" ? groupIds : [],
+      important,
+      ...(!notice || createFund ? { create_fund: createFund } : {}),
       ...(email && !notice?.email_sent_at ? { send_email: true } : {}),
       ...(notice ? { expected_version: notice.version } : {}),
     };
@@ -261,6 +328,34 @@ function NoticeFormDialog({
       setBusy(false);
     }
   }
+  const draft: NoticeView = {
+    id: "draft",
+    title: title.trim() || "Notice title",
+    body: text,
+    kind,
+    items: items.trim() || null,
+    fund_id: fundId || null,
+    fund_name: funds.find((f) => f.id === fundId)?.name ?? null,
+    amount: AMOUNT.test(amount) ? amount : null,
+    total_cost: AMOUNT.test(total) ? total : null,
+    per_person_amount: AMOUNT.test(eachValue) ? eachValue : null,
+    purchase_at: inputToDue(purchaseAt),
+    due_at: inputToDue(dueAt),
+    audience,
+    groups: groups
+      .filter((g) => groupIds.includes(g.id))
+      .map((g) => ({ id: g.id, code: g.code, name: g.name })),
+    important,
+    email_sent_at: null,
+    created_by: "",
+    created_at: "",
+    archived_at: null,
+    version: 1,
+    applies_to_me: true,
+    my_owed: AMOUNT.test(eachValue) ? eachValue : null,
+    my_status: AMOUNT.test(eachValue) ? "owes" : "not_included",
+    progress: null,
+  };
   return (
     <Dialog
       open
@@ -279,18 +374,25 @@ function NoticeFormDialog({
             <Select
               id="notice-kind"
               name="kind"
-              defaultValue={notice?.kind ?? "general"}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as NoticeView["kind"])}
             >
               <option value="payment_due">Payment due</option>
               <option value="purchase">Purchase</option>
               <option value="general">General</option>
             </Select>
           </Field>
-          <Field label="Fund (optional)" id="notice-fund">
+          <Field
+            label="Fund (optional)"
+            id="notice-fund"
+            hint={createFund ? "A new fund will be created." : undefined}
+          >
             <Select
               id="notice-fund"
               name="fund_id"
-              defaultValue={notice?.fund_id ?? ""}
+              value={fundId}
+              disabled={createFund}
+              onChange={(e) => setFundId(e.target.value)}
             >
               <option value="">No fund</option>
               {funds.map((f) => (
@@ -307,7 +409,8 @@ function NoticeFormDialog({
             name="title"
             required
             maxLength={120}
-            defaultValue={notice?.title}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
           />
         </Field>
         <Field label="Message" id="notice-body">
@@ -316,17 +419,35 @@ function NoticeFormDialog({
             name="body"
             required
             maxLength={2000}
-            defaultValue={notice?.body}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Items (one per line)"
+          id="notice-items"
+          hint="Optional. Shown as a short list on the dashboard."
+        >
+          <Textarea
+            id="notice-items"
+            name="items"
+            maxLength={2000}
+            value={items}
+            onChange={(e) => setItems(e.target.value)}
           />
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Amount (PKR, optional)" id="notice-amount">
+          <Field
+            label="Purchase date and time"
+            id="notice-purchase"
+            hint="Asia/Karachi. Optional."
+          >
             <Input
-              id="notice-amount"
-              name="amount"
-              inputMode="decimal"
-              placeholder="0.00"
-              defaultValue={notice?.amount ?? ""}
+              id="notice-purchase"
+              name="purchase_at"
+              type="datetime-local"
+              value={purchaseAt}
+              onChange={(e) => setPurchaseAt(e.target.value)}
             />
           </Field>
           <Field
@@ -338,7 +459,51 @@ function NoticeFormDialog({
               id="notice-due"
               name="due_at"
               type="datetime-local"
-              defaultValue={dueToInput(notice?.due_at ?? null)}
+              value={dueAt}
+              onChange={(e) => setDueAt(e.target.value)}
+            />
+          </Field>
+          <Field label="Total cost (PKR)" id="notice-total" hint="Optional.">
+            <Input
+              id="notice-total"
+              name="total_cost"
+              inputMode="decimal"
+              placeholder="0.00"
+              value={total}
+              onChange={(e) => setTotal(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Each person pays (PKR)"
+            id="notice-each"
+            hint={
+              suggestion && !eachTouched
+                ? `Suggested: total ÷ ${people} people. You can change it.`
+                : suggestion && eachValue !== suggestion
+                  ? `Total ÷ ${people} people would be ${suggestion}.`
+                  : "Optional."
+            }
+          >
+            <Input
+              id="notice-each"
+              name="per_person_amount"
+              inputMode="decimal"
+              placeholder="0.00"
+              value={eachValue}
+              onChange={(e) => {
+                setEach(e.target.value);
+                setEachTouched(true);
+              }}
+            />
+          </Field>
+          <Field label="Amount (PKR, optional)" id="notice-amount">
+            <Input
+              id="notice-amount"
+              name="amount"
+              inputMode="decimal"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
         </div>
@@ -351,14 +516,56 @@ function NoticeFormDialog({
             }
           >
             <option value="everyone">Everyone</option>
+            <option value="groups">Groups</option>
             <option value="fund_members">Fund members only</option>
           </Select>
         </Field>
+        {audience === "groups" && (
+          <fieldset className="grid gap-1 rounded-2xl bg-soft-grey p-3">
+            <legend className="px-1 text-sm font-bold">Groups</legend>
+            <div className="grid max-h-48 gap-0.5 overflow-y-auto sm:grid-cols-2">
+              {groups.map((g) => (
+                <label
+                  key={g.id}
+                  className="flex min-h-11 items-center gap-3 text-sm font-semibold"
+                >
+                  <input
+                    type="checkbox"
+                    checked={groupIds.includes(g.id)}
+                    onChange={(e) =>
+                      setGroupIds(
+                        e.target.checked
+                          ? [...groupIds, g.id]
+                          : groupIds.filter((x) => x !== g.id),
+                      )
+                    }
+                    className="size-5 accent-primary"
+                  />
+                  <span className="min-w-0 break-words">
+                    {g.code} {g.name}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {canCreateFund && (
+          <label className="flex min-h-11 items-center gap-3 text-sm font-bold">
+            <input
+              type="checkbox"
+              checked={createFund}
+              onChange={(e) => setFundToggle(e.target.checked)}
+              className="size-5 accent-primary"
+            />
+            Collect through a new fund
+          </label>
+        )}
         <label className="flex min-h-11 items-center gap-3 text-sm font-bold">
           <input
             type="checkbox"
             name="important"
-            defaultChecked={notice?.important ?? true}
+            checked={important}
+            onChange={(e) => setImportant(e.target.checked)}
             className="size-5 accent-primary"
           />
           Important (shown as a banner on every page)
@@ -368,10 +575,20 @@ function NoticeFormDialog({
             type="checkbox"
             name="send_email"
             disabled={!!notice?.email_sent_at}
+            checked={email}
+            onChange={(e) => setEmail(e.target.checked)}
             className="size-5 accent-primary"
           />
           {notice?.email_sent_at ? "Email already sent" : "Also send email"}
         </label>
+        <section aria-label="Dashboard card preview" className="ti-card p-5">
+          <p className="text-[12px] font-extrabold tracking-[0.04em] text-faint uppercase">
+            Preview
+          </p>
+          <ul className="mt-3">
+            <UpcomingItem n={draft} now={now} />
+          </ul>
+        </section>
         {error && <ErrorBanner message={error} />}
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>
