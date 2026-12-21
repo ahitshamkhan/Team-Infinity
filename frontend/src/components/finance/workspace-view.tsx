@@ -63,7 +63,12 @@ import {
   PeopleDuesScreen,
 } from "./fund-screens";
 import { ManageFundsPanel } from "./fund-admin";
+import { NoticeCards, NoticeSlim } from "./notice-banner";
+import { NotificationBell, NotificationsScreen } from "./notifications-ui";
+import { ManageNoticesPanel } from "./notice-admin";
+import { ExtensionsPanel } from "./extension-admin";
 
+const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
   filters: Filters;
   page: number;
@@ -162,17 +167,23 @@ export function WorkspaceView({
           ? "What each person still owes, fund by fund."
           : screen === "manage-funds"
             ? "Create and adjust funds, per-person amounts, due dates and who each one applies to."
-            : screen === "members" || screen === "manage-members"
-              ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-              : screen === "groups" || screen === "manage-groups"
-                ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-                : screen === "approvals"
-                  ? "Review verified applicants and link each approved account to one authorized roster member."
-                  : screen === "audit"
-                    ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-                    : screen === "account"
-                      ? "Manage your password and sessions securely."
-                      : "Shared financial records, with original attribution and a traceable correction history.";
+            : screen === "notifications"
+              ? "Notices, payments and extension decisions sent to you."
+              : screen === "manage-notices"
+                ? "Post reminders about payments and purchases, and archive them when they are done."
+                : screen === "extensions"
+                  ? "Review requests for more time to pay a fund."
+                  : screen === "members" || screen === "manage-members"
+                    ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                    : screen === "groups" || screen === "manage-groups"
+                      ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                      : screen === "approvals"
+                        ? "Review verified applicants and link each approved account to one authorized roster member."
+                        : screen === "audit"
+                          ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                          : screen === "account"
+                            ? "Manage your password and sessions securely."
+                            : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -395,6 +406,23 @@ export function WorkspaceView({
       href={href}
       onAudience={onAudience}
       onLogout={onLogout}
+      pendingExtensions={
+        data.pendingExtensions ??
+        data.extensions?.items.filter((r) => r.status === "pending").length ??
+        0
+      }
+      bell={
+        <NotificationBell
+          href={href}
+          preview={preview}
+          sample={data.notifications?.items}
+        />
+      }
+      banner={
+        !overview && screen !== "notifications" ? (
+          <NoticeSlim data={data} memberId={profile.member_id} href={href} />
+        ) : undefined
+      }
     >
       <PageHeading
         title={
@@ -419,6 +447,7 @@ export function WorkspaceView({
       />
       {overview && (
         <>
+          <NoticeCards data={data} memberId={profile.member_id} />
           {greetingRow}
           {metrics}
           {screen === "admin" && (
@@ -478,6 +507,9 @@ export function WorkspaceView({
                   dues={data.dues}
                   hasFunds={fundList.length > 0}
                   href={href}
+                  requests={data.myExtensions?.items ?? []}
+                  preview={preview}
+                  onChanged={onRefresh}
                 />
               )}
               {admin && data.funds && (
@@ -826,6 +858,33 @@ export function WorkspaceView({
           onSaved={saved}
         />
       )}
+      {screen === "notifications" && (
+        <NotificationsScreen
+          href={href}
+          preview={preview}
+          sample={data.notifications?.items}
+        />
+      )}
+      {admin && screen === "manage-notices" && (
+        <ManageNoticesPanel
+          notices={data.notices ?? blankNotices}
+          funds={fundList}
+          preview={preview}
+          onSaved={saved}
+        />
+      )}
+      {admin && screen === "extensions" && (
+        <ExtensionsPanel
+          requests={data.extensions ?? blankNotices}
+          funds={fundList}
+          peopleDues={data.peopleDues}
+          avatars={Object.fromEntries(
+            data.members.map((m) => [m.id, m.avatar_url]),
+          )}
+          preview={preview}
+          onSaved={saved}
+        />
+      )}
       {admin &&
         (screen === "record-deposit" || screen === "record-expense") && (
           <div className="mb-7 max-w-3xl">
@@ -843,6 +902,9 @@ export function WorkspaceView({
         screen !== "fund-detail" &&
         screen !== "funds" &&
         screen !== "people-dues" &&
+        screen !== "notifications" &&
+        screen !== "manage-notices" &&
+        screen !== "extensions" &&
         history}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">

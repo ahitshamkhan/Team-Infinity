@@ -218,7 +218,12 @@ export interface WorkspaceData {
   dues?: DuesView;
   notices?: PageResult<NoticeView>;
   notifications?: PageResult<NotificationView>;
+  /** The signed-in member's own extension requests (overview). */
+  myExtensions?: PageResult<ExtensionRequestView>;
+  /** Administrator list of all extension requests (extensions screen). */
   extensions?: PageResult<ExtensionRequestView>;
+  /** Pending extension requests, for the administrator sidebar badge. */
+  pendingExtensions?: number;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -246,7 +251,10 @@ export type Screen =
   | "funds"
   | "fund-detail"
   | "people-dues"
-  | "manage-funds";
+  | "manage-funds"
+  | "notifications"
+  | "manage-notices"
+  | "extensions";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -268,4 +276,7 @@ export const screenTitles: Record<Screen, string> = {
   "fund-detail": "Fund record",
   "people-dues": "People & dues",
   "manage-funds": "Fund management",
+  notifications: "Notifications",
+  "manage-notices": "Notice management",
+  extensions: "Extension requests",
 };

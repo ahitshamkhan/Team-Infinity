@@ -40,6 +40,9 @@ test.describe("Development presentation", () => {
       "admin/deposits",
       "admin/expenses",
       "admin/audit",
+      "notifications",
+      "admin/notices",
+      "admin/extensions",
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });

@@ -109,7 +109,7 @@ export function FundSummaryTable({
       />
     );
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="relative max-w-full overflow-x-auto">
       <table className="w-full text-left">
         <caption className="sr-only">
           Funds and collections with expected, collected and spent amounts
@@ -262,7 +262,7 @@ export function FundPeopleTable({
       />
     );
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="relative max-w-full overflow-x-auto">
       <table className="w-full text-left">
         <caption className="sr-only">
           People in this fund, what each still owes and what each has paid
@@ -329,7 +329,7 @@ export function PeopleDuesTable({
   const sticky =
     "sticky left-0 z-10 bg-card shadow-[1px_0_0_#eff2f0] min-w-44 text-left";
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="relative max-w-full overflow-x-auto">
       <table className="w-full text-left">
         <caption className="sr-only">
           What each person still owes in every fund, with totals

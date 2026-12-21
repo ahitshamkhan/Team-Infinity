@@ -142,7 +142,7 @@ export async function requestExtension(
           type: "extension_request" as const,
           title: "Extension requested",
           body: `${a.user.name} asked to pay ${fund.name} by ${input.requested_date}.`,
-          link: "/admin/funds",
+          link: "/admin/extensions",
           dedupeKey: `ext-req:${row.id}:${userId}`,
         })),
       );
@@ -246,7 +246,10 @@ export async function decideExtension(
         "Request changed. Please reload.",
       );
     if (old.status !== "pending")
-      throw AppError.conflict("NOT_PENDING", "This request is already decided.");
+      throw AppError.conflict(
+        "NOT_PENDING",
+        "This request is already decided.",
+      );
     const row = await tx.extensionRequest.update({
       where: { id },
       data: {
@@ -276,8 +279,11 @@ export async function decideExtension(
         title: `Extension ${input.decision}`,
         body: `Your request for ${row.fund.name} until ${row.requestedDate
           .toISOString()
-          .slice(0, 10)} was ${input.decision}.${input.note ? ` ${input.note}` : ""}`,
-        link: "/funds",
+          .slice(
+            0,
+            10,
+          )} was ${input.decision}.${input.note ? ` ${input.note}` : ""}`,
+        link: "/overview",
         dedupeKey: `ext-dec:${row.id}`,
       },
     ]);

@@ -361,7 +361,7 @@ export const fixtureNotifications: NotificationView[] = [
     type: "extension_request",
     title: "Extension requested",
     body: "Sample Member asked to pay a fund by 2027-01-15.",
-    link: "/admin/funds",
+    link: "/admin/extensions",
     created_at: "2026-12-12T09:00:00Z",
     read_at: null,
   },
@@ -384,7 +384,7 @@ export const fixtureExtensions: ExtensionRequestView[] = [
     version: 1,
   },
 ];
-const onePage = <T,>(items: T[]) => ({
+const onePage = <T>(items: T[]) => ({
   items,
   total: items.length,
   page: 1,

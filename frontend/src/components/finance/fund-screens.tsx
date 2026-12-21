@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type {
   DuesView,
+  ExtensionRequestView,
   FundPersonRow,
   FundView,
   FundsData,
@@ -28,6 +29,7 @@ import {
   isZeroAmount,
 } from "@/lib/fund-format";
 import { money } from "@/lib/money";
+import { ExtensionControl } from "./extension-ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -355,10 +357,16 @@ export function MyDuesCard({
   dues,
   hasFunds,
   href,
+  requests = [],
+  preview = false,
+  onChanged = () => undefined,
 }: {
   dues: DuesView;
   hasFunds: boolean;
   href: Href;
+  requests?: ExtensionRequestView[];
+  preview?: boolean;
+  onChanged?: () => void;
 }) {
   const paid = dues.rows.length === 0 && isZeroAmount(dues.still_owed);
   return (
@@ -407,14 +415,20 @@ export function MyDuesCard({
                   </Link>
                   {r.due_at && (
                     <p className="text-xs font-medium text-muted-foreground">
-                      {displayDue(r.due_at)}
+                      {displayDue(r.effective_due_at ?? r.due_at)}
                     </p>
                   )}
                 </div>
-                <DueBadge dueAt={r.due_at} />
+                <DueBadge dueAt={r.effective_due_at ?? r.due_at} />
                 <span className="text-[15px] font-extrabold tabular-nums">
                   {money(r.owed)}
                 </span>
+                <ExtensionControl
+                  row={r}
+                  requests={requests}
+                  preview={preview}
+                  onChanged={onChanged}
+                />
               </li>
             ))}
           </ul>

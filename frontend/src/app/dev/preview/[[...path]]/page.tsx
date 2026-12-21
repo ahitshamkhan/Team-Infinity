@@ -34,6 +34,9 @@ async function PreviewContent({
     "/admin/deposits": "record-deposit",
     "/admin/expenses": "record-expense",
     "/admin/audit": "audit",
+    "/notifications": "notifications",
+    "/admin/notices": "manage-notices",
+    "/admin/extensions": "extensions",
   };
   const detail =
     segments.length === 2 &&

@@ -75,7 +75,7 @@ export function ManageFundsPanel({
         }
       >
         {funds.length ? (
-          <div className="max-w-full overflow-x-auto">
+          <div className="relative max-w-full overflow-x-auto">
             <table className="w-full text-left">
               <caption className="sr-only">
                 Funds with their amounts, audience, due date and status

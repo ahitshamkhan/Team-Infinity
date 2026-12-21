@@ -4,7 +4,9 @@ import { useState, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Bell,
   BookOpen,
+  CalendarClock,
   ChartNoAxesCombined,
   CheckCheck,
   Coins,
@@ -13,6 +15,7 @@ import {
   Layers3,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   ShieldCheck,
   Users,
@@ -45,6 +48,7 @@ const shared = [
   { href: "/deposits", title: "Deposits", icon: ArrowDownLeft },
   { href: "/expenses", title: "Expenses", icon: ArrowUpRight },
   { href: "/ledger", title: "Transaction ledger", icon: BookOpen },
+  { href: "/notifications", title: "Notifications", icon: Bell },
 ];
 const admin = [
   { href: "/admin", title: "Admin overview", icon: ChartNoAxesCombined },
@@ -52,6 +56,12 @@ const admin = [
   { href: "/admin/deposits", title: "Record deposit", icon: Wallet },
   { href: "/admin/expenses", title: "Record expense", icon: ArrowUpRight },
   { href: "/admin/funds", title: "Manage funds", icon: Coins },
+  { href: "/admin/notices", title: "Manage notices", icon: Megaphone },
+  {
+    href: "/admin/extensions",
+    title: "Extension requests",
+    icon: CalendarClock,
+  },
   { href: "/admin/members", title: "Manage members", icon: Users },
   { href: "/admin/groups", title: "Manage groups", icon: Layers3 },
   { href: "/admin/audit", title: "Audit history", icon: ShieldCheck },
@@ -66,7 +76,13 @@ export function PortalShell({
   onAudience,
   href,
   onLogout,
+  bell,
+  banner,
+  pendingExtensions = 0,
 }: {
+  bell?: ReactNode;
+  banner?: ReactNode;
+  pendingExtensions?: number;
   children: ReactNode;
   path: string;
   title: string;
@@ -100,7 +116,15 @@ export function PortalShell({
         className={`flex min-h-12 items-center gap-3.5 rounded-full px-4 text-[15px] font-bold transition-colors ${active ? "bg-primary text-white shadow-[0_8px_20px_rgba(12,127,69,0.22)]" : "text-muted-foreground hover:bg-[#f1f5f3] hover:text-foreground"}`}
       >
         <Icon aria-hidden className="size-5" strokeWidth={2} />
-        {label}
+        <span className="min-w-0 flex-1">{label}</span>
+        {route === "/admin/extensions" && pendingExtensions > 0 && (
+          <span
+            aria-label={`${pendingExtensions} pending`}
+            className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${active ? "bg-white text-primary" : "bg-[#e5484d] text-white"}`}
+          >
+            {pendingExtensions}
+          </span>
+        )}
       </Link>
     );
   }
@@ -194,22 +218,25 @@ export function PortalShell({
               <span className="font-bold text-foreground">{title}</span>
             </p>
           </div>
-          <Link
-            href={href("/account")}
-            className="flex min-h-11 items-center gap-3 rounded-full py-1 pr-1 pl-4 hover:bg-card"
-          >
-            <span className="hidden text-right sm:block">
-              <span className="block text-sm font-extrabold">
-                {profile.name}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {bell}
+            <Link
+              href={href("/account")}
+              className="flex min-h-11 items-center gap-3 rounded-full py-1 pr-1 pl-4 hover:bg-card"
+            >
+              <span className="hidden text-right sm:block">
+                <span className="block text-sm font-extrabold">
+                  {profile.name}
+                </span>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {role}
+                  {preview ? " · preview" : ""}
+                </span>
               </span>
-              <span className="text-xs font-semibold text-muted-foreground">
-                {role}
-                {preview ? " · preview" : ""}
-              </span>
-            </span>
-            <Avatar name={profile.name} size={46} src={profile.avatar_url} />
-            <span className="sr-only">My account</span>
-          </Link>
+              <Avatar name={profile.name} size={46} src={profile.avatar_url} />
+              <span className="sr-only">My account</span>
+            </Link>
+          </div>
         </header>
         {preview && (
           <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-soft-amber px-5 py-3 text-sm text-soft-amber-ink sm:mx-10">
@@ -235,6 +262,7 @@ export function PortalShell({
           id="main-content"
           className="mx-auto w-full max-w-[1360px] px-4 pt-6 pb-32 sm:px-10"
         >
+          {banner}
           {children}
         </main>
       </div>

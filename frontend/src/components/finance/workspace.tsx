@@ -8,6 +8,8 @@ import { api, ApiError } from "@/lib/api";
 import type {
   AuditView,
   DuesView,
+  ExtensionRequestView,
+  NoticeView,
   FundsData,
   GroupView,
   MemberView,
@@ -65,6 +67,7 @@ const screensWithoutFunds: Screen[] = [
   "audit",
   "manage-members",
   "manage-groups",
+  "notifications",
 ];
 const blankPage = <T,>(): PageResult<T> => ({
   items: [],
@@ -207,6 +210,10 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           funds,
           peopleDues,
           dues,
+          notices,
+          myExtensions,
+          extensions,
+          pendingExtensions,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -228,13 +235,26 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           screensWithoutFunds.includes(screen)
             ? Promise.resolve(undefined)
             : read<FundsData>("/funds"),
-          screen === "fund-detail" ||
-          screen === "people-dues" ||
-          screen === "member-detail"
-            ? read<PeopleDuesData>("/funds/people")
-            : Promise.resolve(undefined),
+          // Notice banners need the member's own paid state on every screen.
+          read<PeopleDuesData>("/funds/people"),
           screen === "overview" || screen === "admin"
             ? read<DuesView>("/me/dues")
+            : Promise.resolve(undefined),
+          read<PageResult<NoticeView>>("/notices?page_size=100"),
+          screen === "overview" || screen === "admin"
+            ? read<PageResult<ExtensionRequestView>>(
+                "/me/extensions?page_size=100",
+              )
+            : Promise.resolve(undefined),
+          admin && screen === "extensions"
+            ? read<PageResult<ExtensionRequestView>>(
+                "/admin/extensions?page_size=100",
+              )
+            : Promise.resolve(undefined),
+          admin
+            ? read<PageResult<ExtensionRequestView>>(
+                "/admin/extensions?status=pending&page_size=1",
+              ).then((r) => r.total)
             : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
@@ -262,6 +282,10 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               funds,
               peopleDues,
               dues,
+              notices,
+              myExtensions,
+              extensions,
+              pendingExtensions,
             },
           });
           setError("");
