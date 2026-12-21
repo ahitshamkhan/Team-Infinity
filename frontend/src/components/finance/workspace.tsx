@@ -160,6 +160,19 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
     const abort = new AbortController();
     activeRead.current = abort;
     const read = <T,>(route: string) => api<T>(route, { signal: abort.signal });
+    // Optional data never takes the page down. Aborts, expired sessions and the
+    // screen's own main content still fail the whole load.
+    const optional = <T,>(route: string, main = false) =>
+      read<T>(route).catch((e: unknown) => {
+        if (
+          main ||
+          abort.signal.aborted ||
+          (e instanceof Error && e.name === "AbortError") ||
+          (e instanceof ApiError && e.status === 401)
+        )
+          throw e;
+        return undefined;
+      });
     async function load() {
       try {
         const profile = await read<SelfView>("/auth/me");
@@ -234,27 +247,39 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
             : Promise.resolve([]),
           screensWithoutFunds.includes(screen)
             ? Promise.resolve(undefined)
-            : read<FundsData>("/funds"),
+            : optional<FundsData>(
+                "/funds",
+                screen === "funds" ||
+                  screen === "fund-detail" ||
+                  screen === "manage-funds",
+              ),
           // Notice banners need the member's own paid state on every screen.
-          read<PeopleDuesData>("/funds/people"),
+          optional<PeopleDuesData>(
+            "/funds/people",
+            screen === "people-dues" || screen === "fund-detail",
+          ),
           screen === "overview" || screen === "admin"
-            ? read<DuesView>("/me/dues")
+            ? optional<DuesView>("/me/dues")
             : Promise.resolve(undefined),
-          read<PageResult<NoticeView>>("/notices?page_size=100"),
+          optional<PageResult<NoticeView>>(
+            "/notices?page_size=100",
+            screen === "manage-notices",
+          ),
           screen === "overview" || screen === "admin"
-            ? read<PageResult<ExtensionRequestView>>(
+            ? optional<PageResult<ExtensionRequestView>>(
                 "/me/extensions?page_size=100",
               )
             : Promise.resolve(undefined),
           admin && screen === "extensions"
-            ? read<PageResult<ExtensionRequestView>>(
+            ? optional<PageResult<ExtensionRequestView>>(
                 "/admin/extensions?page_size=100",
+                true,
               )
             : Promise.resolve(undefined),
           admin
-            ? read<PageResult<ExtensionRequestView>>(
+            ? optional<PageResult<ExtensionRequestView>>(
                 "/admin/extensions?status=pending&page_size=1",
-              ).then((r) => r.total)
+              ).then((r) => r?.total)
             : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
