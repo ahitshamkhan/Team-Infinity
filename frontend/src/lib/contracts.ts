@@ -40,6 +40,8 @@ export interface TransactionView {
   group_id: string | null;
   group_code_snapshot: string | null;
   group_name_snapshot: string | null;
+  fund_id: string | null;
+  fund_name: string | null;
   expense_category: "group" | "collective" | null;
   recorded_by: string;
   recorded_by_name_snapshot: string;
@@ -50,6 +52,57 @@ export interface TransactionView {
   voided_at: string | null;
   replaces_id: string | null;
   replacement_id: string | null;
+}
+export type FundAppliesTo = "everyone" | "selected" | "none";
+export interface FundView {
+  id: string;
+  name: string;
+  per_person_amount: string | null;
+  applies_to: FundAppliesTo;
+  in_summary: boolean;
+  sort_order: number;
+  due_at: string | null;
+  status: "open" | "closed";
+  version: number;
+  member_count: number;
+  /** Explicit member list; empty unless applies_to is "selected". */
+  member_ids: string[];
+  expected_total: string | null;
+  collected: string;
+  still_to_collect: string | null;
+  spent: string;
+  balance_left: string;
+}
+export interface FundTotalsView {
+  expected_total: string;
+  collected: string;
+  still_to_collect: string;
+  spent: string;
+  balance_left: string;
+}
+export interface FundOutsideSummaryView {
+  collected: string;
+  spent: string;
+  balance_left: string;
+}
+export interface FundPersonRow {
+  member_id: string;
+  name: string;
+  /** fund id -> amount still owed; null = not part of that fund; "0.00" = paid. */
+  owed: Record<string, string | null>;
+  /** fund id -> active deposits into that fund. */
+  paid: Record<string, string>;
+  total_paid: string;
+  still_owed: string;
+}
+export interface DuesView {
+  rows: {
+    fund_id: string;
+    fund_name: string;
+    owed: string;
+    due_at: string | null;
+  }[];
+  still_owed: string;
 }
 export interface SummaryView {
   currency: "PKR";

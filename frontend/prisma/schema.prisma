@@ -41,6 +41,7 @@ model Member {
   authorizedAdmin AuthorizedAdmin?
   user            User?
   transactions    Transaction[]
+  fundMemberships FundMember[]
 
   @@index([groupId])
   @@map("members")
@@ -92,6 +93,7 @@ model User {
   auditEvents          AuditEvent[]
   idempotencyRequests  IdempotencyRequest[]
   avatar               UserAvatar?
+  createdFunds         Fund[]
 
   @@index([status, createdAt, id])
   @@map("users")
@@ -168,6 +170,7 @@ model Transaction {
   businessDate           DateTime  @map("business_date") @db.Date
   memberId               String?   @map("member_id") @db.Uuid
   groupId                String?   @map("group_id") @db.Uuid
+  fundId                 String?   @map("fund_id") @db.Uuid
   expenseCategory        String?   @map("expense_category") @db.VarChar(16)
   title                  String?   @db.VarChar(160)
   description            String    @db.VarChar(1000)
@@ -185,6 +188,7 @@ model Transaction {
 
   member   Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
   group    Group?  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  fund     Fund?   @relation(fields: [fundId], references: [id], onDelete: Restrict)
   recorder User    @relation("RecordedTransactions", fields: [recordedBy], references: [id], onDelete: Restrict)
   voider   User?   @relation("VoidedTransactions", fields: [voidedBy], references: [id], onDelete: Restrict)
 
@@ -193,6 +197,7 @@ model Transaction {
 
   @@index([businessDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   @@index([recordedBy])
+  @@index([fundId])
   @@map("transactions")
 }
 
@@ -255,4 +260,45 @@ model UserAvatar {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_avatars")
+}
+
+// ======================================================
+// 12. FUND
+// ======================================================
+
+model Fund {
+  id              String    @id @db.Uuid
+  name            String    @unique @db.VarChar(80)
+  perPersonAmount Decimal?  @map("per_person_amount") @db.Decimal(14, 2)
+  appliesTo       String    @map("applies_to") @db.VarChar(12)
+  inSummary       Boolean   @default(true) @map("in_summary")
+  sortOrder       Int       @default(0) @map("sort_order")
+  dueAt           DateTime? @map("due_at") @db.Timestamptz(6)
+  status          String    @default("open") @db.VarChar(8)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String    @map("created_by") @db.Uuid
+
+  creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  members      FundMember[]
+  transactions Transaction[]
+
+  @@index([sortOrder, name])
+  @@map("funds")
+}
+
+// ======================================================
+// 13. FUND MEMBER
+// ======================================================
+
+model FundMember {
+  fundId   String @map("fund_id") @db.Uuid
+  memberId String @map("member_id") @db.Uuid
+
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([fundId, memberId])
+  @@index([memberId])
+  @@map("fund_members")
 }

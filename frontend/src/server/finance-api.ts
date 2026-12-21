@@ -23,6 +23,7 @@ import {
   summary,
   transactionView,
 } from "./services/finance";
+import { fundsApi } from "./funds-api";
 import type { Prisma } from "../generated/prisma/client";
 
 const q = z.string().trim().max(160).optional();
@@ -32,6 +33,7 @@ const querySchema = pageSchema
     kind: z.enum(["deposit", "expense"]).optional(),
     member_id: uuid.optional(),
     group_id: uuid.optional(),
+    fund_id: uuid.optional(),
     category: z.enum(["group", "collective"]).optional(),
     date_from: dateSchema.optional(),
     date_to: dateSchema.optional(),
@@ -46,6 +48,8 @@ const query = (c: Context) =>
   Object.fromEntries(c.request.nextUrl.searchParams);
 export async function financeApi(c: Context, path: string) {
   const method = c.request.method;
+  const funds = await fundsApi(c, path);
+  if (funds) return funds;
   if (
     method === "POST" &&
     (path === "deposits" ||
@@ -304,7 +308,10 @@ export async function financeApi(c: Context, path: string) {
           };
         const row = await tx.transaction.findUnique({
           where: { id },
-          include: { replacedBy: { select: { id: true } } },
+          include: {
+            replacedBy: { select: { id: true } },
+            fund: { select: { name: true } },
+          },
         });
         if (!row) throw AppError.notFound();
         return transactionView(row);
@@ -343,6 +350,7 @@ export async function financeApi(c: Context, path: string) {
         kind: p.kind,
         memberId: p.member_id,
         groupId: p.group_id,
+        fundId: p.fund_id,
         expenseCategory: p.category,
         status: p.status,
         businessDate: {
@@ -360,7 +368,10 @@ export async function financeApi(c: Context, path: string) {
       };
       const rows = await tx.transaction.findMany({
         where,
-        include: { replacedBy: { select: { id: true } } },
+        include: {
+          replacedBy: { select: { id: true } },
+          fund: { select: { name: true } },
+        },
         orderBy: [
           { businessDate: "desc" },
           { createdAt: "desc" },

@@ -62,6 +62,8 @@ const transaction = z
     group_id: id.nullable(),
     group_code_snapshot: z.string().nullable(),
     group_name_snapshot: z.string().nullable(),
+    fund_id: id.nullable(),
+    fund_name: z.string().nullable(),
     expense_category: z.enum(["group", "collective"]).nullable(),
     recorded_by: id,
     recorded_by_name_snapshot: z.string(),
@@ -72,6 +74,37 @@ const transaction = z
     void_reason: z.string().nullable(),
     replaces_id: id.nullable(),
     replacement_id: id.nullable(),
+  })
+  .strict();
+const nullableAmount = amount.nullable();
+const fund = z
+  .object({
+    id,
+    name: z.string(),
+    per_person_amount: nullableAmount,
+    applies_to: z.enum(["everyone", "selected", "none"]),
+    in_summary: z.boolean(),
+    sort_order: z.number().int(),
+    due_at: z.string().nullable(),
+    status: z.enum(["open", "closed"]),
+    version: z.number().int(),
+    member_count: z.number().int().nonnegative(),
+    member_ids: z.array(id),
+    expected_total: nullableAmount,
+    collected: amount,
+    still_to_collect: nullableAmount,
+    spent: amount,
+    balance_left: amount,
+  })
+  .strict();
+const fundPerson = z
+  .object({
+    member_id: id,
+    name: z.string(),
+    owed: z.record(z.string(), nullableAmount),
+    paid: z.record(z.string(), amount),
+    total_paid: amount,
+    still_owed: amount,
   })
   .strict();
 const registration = z
@@ -143,6 +176,51 @@ export function parseResponse(
         group_count: z.number().int(),
       })
       .strict();
+  else if (route === "/funds")
+    schema = z
+      .object({
+        funds: z.array(fund),
+        totals: z
+          .object({
+            expected_total: amount,
+            collected: amount,
+            still_to_collect: amount,
+            spent: amount,
+            balance_left: amount,
+          })
+          .strict(),
+        outside_summary: z
+          .object({ collected: amount, spent: amount, balance_left: amount })
+          .strict(),
+      })
+      .strict();
+  else if (route === "/funds/people")
+    schema = z
+      .object({
+        funds: z.array(z.object({ id, name: z.string() }).strict()),
+        people: z.array(fundPerson),
+      })
+      .strict();
+  else if (/^\/funds\/[^/]+$/.test(route))
+    schema = z.object({ fund, people: z.array(fundPerson) }).strict();
+  else if (route === "/me/dues")
+    schema = z
+      .object({
+        rows: z.array(
+          z
+            .object({
+              fund_id: id,
+              fund_name: z.string(),
+              owed: amount,
+              due_at: z.string().nullable(),
+            })
+            .strict(),
+        ),
+        still_owed: amount,
+      })
+      .strict();
+  else if (route === "/admin/funds" || /^\/admin\/funds\/[^/]+(\/members)?$/.test(route))
+    schema = fund;
   else if (route === "/members") schema = page(member);
   else if (route === "/groups") schema = z.array(group);
   else if (/^\/members\/[^/]+$/.test(route)) schema = member;
