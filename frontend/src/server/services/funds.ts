@@ -47,7 +47,10 @@ export const updateFundSchema = z
     "A change is required",
   );
 export const fundMembersSchema = z
-  .object({ member_ids: z.array(z.uuid()).max(500) })
+  .object({
+    member_ids: z.array(z.uuid()).max(500),
+    expected_version: z.number().int().positive(),
+  })
   .strict();
 
 type FundRow = Prisma.FundGetPayload<{
@@ -260,6 +263,8 @@ export async function replaceFundMembers(
       include: { members: { select: { memberId: true } } },
     });
     if (!fund) throw AppError.notFound();
+    if (fund.version !== input.expected_version)
+      throw AppError.conflict("STALE_VERSION", "Fund changed. Please reload.");
     if (fund.appliesTo !== "selected")
       throw AppError.conflict(
         "FUND_NOT_SELECTIVE",
@@ -268,6 +273,10 @@ export async function replaceFundMembers(
     const found = await tx.member.count({ where: { id: { in: wanted } } });
     if (found !== wanted.length) throw AppError.notFound();
     const before = fund.members.map((m) => m.memberId).sort();
+    await tx.fund.update({
+      where: { id },
+      data: { version: { increment: 1 } },
+    });
     await tx.fundMember.deleteMany({ where: { fundId: id } });
     if (wanted.length)
       await tx.fundMember.createMany({
@@ -280,8 +289,8 @@ export async function replaceFundMembers(
       "fund",
       id,
       requestId,
-      { member_ids: before },
-      { member_ids: wanted },
+      { member_ids: before, version: fund.version },
+      { member_ids: wanted, version: fund.version + 1 },
     );
     return view(tx, id);
   });

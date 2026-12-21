@@ -20,6 +20,8 @@ async function PreviewContent({
     "/overview": "overview",
     "/members": "members",
     "/groups": "groups",
+    "/funds": "funds",
+    "/funds/people": "people-dues",
     "/ledger": "ledger",
     "/deposits": "deposits",
     "/expenses": "expenses",
@@ -28,17 +30,22 @@ async function PreviewContent({
     "/admin/approvals": "approvals",
     "/admin/members": "manage-members",
     "/admin/groups": "manage-groups",
+    "/admin/funds": "manage-funds",
     "/admin/deposits": "record-deposit",
     "/admin/expenses": "record-expense",
     "/admin/audit": "audit",
   };
   const detail =
     segments.length === 2 &&
-    (segments[0] === "members" || segments[0] === "groups");
+    (segments[0] === "members" ||
+      segments[0] === "groups" ||
+      (segments[0] === "funds" && segments[1] !== "people"));
   const screen = detail
     ? segments[0] === "members"
       ? "member-detail"
-      : "group-detail"
+      : segments[0] === "groups"
+        ? "group-detail"
+        : "fund-detail"
     : screens[path];
   if (!screen) notFound();
   const { fixtureData, fixtureProfile } = await import("@/dev/fixtures");

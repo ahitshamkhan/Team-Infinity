@@ -8,7 +8,12 @@ import {
   Pencil,
   ReceiptText,
 } from "lucide-react";
-import type { GroupView, MemberView, TransactionView } from "@/lib/contracts";
+import type {
+  FundView,
+  GroupView,
+  MemberView,
+  TransactionView,
+} from "@/lib/contracts";
 import { api, ApiError } from "@/lib/api";
 import { businessToday } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -79,10 +84,38 @@ export function MemberSelect({
     </Select>
   );
 }
+/** Open funds in order, plus the record's own fund so a correction can keep it. */
+export function FundSelect({
+  funds,
+  id,
+  current,
+}: {
+  funds: FundView[];
+  id: string;
+  current?: { id: string | null; name: string | null };
+}) {
+  const open = funds.filter((f) => f.status === "open");
+  const keep =
+    current?.id && !open.some((f) => f.id === current.id)
+      ? { id: current.id, name: current.name || "Current fund" }
+      : null;
+  return (
+    <Select id={id} name="fund_id" defaultValue={current?.id || ""}>
+      <option value="">No fund</option>
+      {open.map((f) => (
+        <option key={f.id} value={f.id}>
+          {f.name}
+        </option>
+      ))}
+      {keep && <option value={keep.id}>{keep.name} (closed)</option>}
+    </Select>
+  );
+}
 export function FinancialForm({
   kind,
   members,
   groups,
+  funds = [],
   preview,
   onSaved,
   original,
@@ -94,6 +127,7 @@ export function FinancialForm({
   kind: "deposit" | "expense";
   members: MemberView[];
   groups: GroupView[];
+  funds?: FundView[];
   preview: boolean;
   onSaved: () => void;
   original?: TransactionView;
@@ -144,15 +178,18 @@ export function FinancialForm({
       );
       return;
     }
+    const fundId = get("fund_id");
     const payload =
       kind === "deposit"
         ? {
+            ...(fundId ? { fund_id: fundId } : {}),
             member_id: get("member_id"),
             amount: get("amount"),
             payment_date: get("date"),
             description: get("description"),
           }
         : {
+            ...(fundId ? { fund_id: fundId } : {}),
             title: get("title"),
             amount: get("amount"),
             expense_date: get("date"),
@@ -280,6 +317,21 @@ export function FinancialForm({
             </>
           )}
           <Field
+            id={fieldId("fund_id")}
+            label="Fund"
+            hint="Optional. Choose the collection this money belongs to."
+          >
+            <FundSelect
+              id={fieldId("fund_id")}
+              funds={funds}
+              current={
+                original
+                  ? { id: original.fund_id, name: original.fund_name }
+                  : undefined
+              }
+            />
+          </Field>
+          <Field
             id={fieldId("amount")}
             label="Amount (PKR)"
             error={amountError ? error : undefined}
@@ -360,6 +412,7 @@ export function CorrectionDialog({
   onClose,
   members,
   groups,
+  funds = [],
   preview,
   onSaved,
   getAttempt,
@@ -368,6 +421,7 @@ export function CorrectionDialog({
   onClose: () => void;
   members: MemberView[];
   groups: GroupView[];
+  funds?: FundView[];
   preview: boolean;
   onSaved: () => void;
   getAttempt: (operation: "void" | "replace") => WriteAttempt;
@@ -462,6 +516,7 @@ export function CorrectionDialog({
               reason={reason.trim()}
               members={members}
               groups={groups}
+              funds={funds}
               preview={preview}
               onSaved={() => {
                 onSaved();

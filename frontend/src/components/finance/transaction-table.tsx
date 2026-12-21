@@ -6,6 +6,7 @@ import { displayDate } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, MoneyText } from "./primitives";
+import { FundChip } from "./fund-tables";
 export function TransactionTable({
   rows,
   canCorrect = false,
@@ -70,6 +71,11 @@ export function TransactionTable({
                       <p className="mt-0.5 max-w-xs text-xs leading-5 font-semibold text-muted-foreground">
                         {row.description}
                       </p>
+                      {row.fund_name && (
+                        <p className="mt-1">
+                          <FundChip name={row.fund_name} />
+                        </p>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -146,6 +152,11 @@ export function TransactionTable({
               Amount: <MoneyText value={detail.amount} />,
               Date: displayDate(detail.business_date),
               Description: detail.description,
+              Fund: detail.fund_name ? (
+                <FundChip name={detail.fund_name} />
+              ) : (
+                "No fund"
+              ),
               Administrator: detail.recorded_by_name_snapshot,
               Status: detail.status,
               "Historical group": detail.group_name_snapshot || "Collective",

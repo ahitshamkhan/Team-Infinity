@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../src/generated/prisma/client";
+import { fundMembersSchema } from "../src/server/services/funds";
 import {
   computeFundTable,
   expectedTotal,
@@ -44,6 +45,30 @@ const fourth = fund({
   sortOrder: 2,
 });
 const extra = fund({ id: "fx", name: "Extra", inSummary: false, sortOrder: 3 });
+
+describe("fund member list input", () => {
+  const member = "00000000-0000-4000-8000-000000000001";
+  it("requires expected_version and rejects unknown keys", () => {
+    expect(fundMembersSchema.safeParse({ member_ids: [member] }).success).toBe(
+      false,
+    );
+    expect(
+      fundMembersSchema.safeParse({ member_ids: [member], expected_version: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      fundMembersSchema.safeParse({ member_ids: [member], expected_version: 2 })
+        .success,
+    ).toBe(true);
+    expect(
+      fundMembersSchema.safeParse({
+        member_ids: [],
+        expected_version: 1,
+        extra: 1,
+      }).success,
+    ).toBe(false);
+  });
+});
 
 describe("pure fund maths", () => {
   it("expected total is per-person x members, null without an amount or for none", () => {

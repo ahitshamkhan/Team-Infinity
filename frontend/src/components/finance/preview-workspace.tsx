@@ -37,6 +37,7 @@ export function PreviewWorkspace({
       (!params.get("status") || t.status === params.get("status")) &&
       (!params.get("member_id") || t.member_id === params.get("member_id")) &&
       (!params.get("group_id") || t.group_id === params.get("group_id")) &&
+      (!params.get("fund_id") || t.fund_id === params.get("fund_id")) &&
       (!query.filters.date_from ||
         t.business_date >= query.filters.date_from) &&
       (!query.filters.date_to || t.business_date <= query.filters.date_to) &&

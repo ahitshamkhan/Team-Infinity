@@ -7,9 +7,12 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
   AuditView,
+  DuesView,
+  FundsData,
   GroupView,
   MemberView,
   PageResult,
+  PeopleDuesData,
   RegistrationView,
   Screen,
   SelfView,
@@ -49,8 +52,20 @@ export function transactionQuery(
   if (screen.includes("expense")) params.set("kind", "expense");
   if (screen === "member-detail" && id) params.set("member_id", id);
   if (screen === "group-detail" && id) params.set("group_id", id);
+  if (screen === "fund-detail" && id) params.set("fund_id", id);
   return params;
 }
+/** Screens that never show or pick a fund, so they skip the funds request. */
+const screensWithoutFunds: Screen[] = [
+  "members",
+  "groups",
+  "group-detail",
+  "account",
+  "approvals",
+  "audit",
+  "manage-members",
+  "manage-groups",
+];
 const blankPage = <T,>(): PageResult<T> => ({
   items: [],
   total: 0,
@@ -189,6 +204,9 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           accounts,
           audits,
           available,
+          funds,
+          peopleDues,
+          dues,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -207,6 +225,17 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           admin && screen === "approvals"
             ? read<WorkspaceData["available"]>("/admin/members/available")
             : Promise.resolve([]),
+          screensWithoutFunds.includes(screen)
+            ? Promise.resolve(undefined)
+            : read<FundsData>("/funds"),
+          screen === "fund-detail" ||
+          screen === "people-dues" ||
+          screen === "member-detail"
+            ? read<PeopleDuesData>("/funds/people")
+            : Promise.resolve(undefined),
+          screen === "overview" || screen === "admin"
+            ? read<DuesView>("/me/dues")
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -230,6 +259,9 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               registrations: accounts,
               audits,
               available,
+              funds,
+              peopleDues,
+              dues,
             },
           });
           setError("");

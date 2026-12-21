@@ -219,7 +219,10 @@ export function parseResponse(
         still_owed: amount,
       })
       .strict();
-  else if (route === "/admin/funds" || /^\/admin\/funds\/[^/]+(\/members)?$/.test(route))
+  else if (
+    route === "/admin/funds" ||
+    /^\/admin\/funds\/[^/]+(\/members)?$/.test(route)
+  )
     schema = fund;
   else if (route === "/members") schema = page(member);
   else if (route === "/groups") schema = z.array(group);

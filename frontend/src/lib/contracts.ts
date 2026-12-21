@@ -73,6 +73,11 @@ export interface FundView {
   spent: string;
   balance_left: string;
 }
+/** Body of PUT /admin/funds/:id/members; the response is the updated FundView (version bumped). */
+export interface FundMembersInput {
+  member_ids: string[];
+  expected_version: number;
+}
 export interface FundTotalsView {
   expected_total: string;
   collected: string;
@@ -140,8 +145,23 @@ export interface PageResult<T> {
   page: number;
   page_size: number;
 }
+export interface FundsData {
+  funds: FundView[];
+  totals: FundTotalsView;
+  outside_summary: FundOutsideSummaryView;
+}
+export interface PeopleDuesData {
+  funds: { id: string; name: string }[];
+  people: FundPersonRow[];
+}
 export interface WorkspaceData {
   summary: SummaryView;
+  /** Loaded for screens that show or pick funds. */
+  funds?: FundsData;
+  /** Loaded for the People table, fund pages and member dues. */
+  peopleDues?: PeopleDuesData;
+  /** The signed-in member's own dues (overview screens). */
+  dues?: DuesView;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -165,7 +185,11 @@ export type Screen =
   | "manage-groups"
   | "record-deposit"
   | "record-expense"
-  | "audit";
+  | "audit"
+  | "funds"
+  | "fund-detail"
+  | "people-dues"
+  | "manage-funds";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -183,4 +207,8 @@ export const screenTitles: Record<Screen, string> = {
   "record-deposit": "Deposit management",
   "record-expense": "Expense management",
   audit: "Audit history",
+  funds: "Funds & dues",
+  "fund-detail": "Fund record",
+  "people-dues": "People & dues",
+  "manage-funds": "Fund management",
 };

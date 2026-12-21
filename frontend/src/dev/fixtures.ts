@@ -3,6 +3,7 @@ import type {
   WorkspaceData,
   SelfView,
   TransactionView,
+  DuesView,
   FundView,
   FundPersonRow,
   FundTotalsView,
@@ -251,7 +252,32 @@ export const fixtureProfile: SelfView = {
   session_kind: "full",
   session_expires_at: "2026-11-25T12:00:00Z",
 };
+const myPerson = fixtureFundPeople[0];
+const fixtureDues: DuesView = {
+  rows: fixtureFunds
+    .filter((f) => {
+      const owed = myPerson.owed[f.id];
+      return owed !== null && owed !== "0.00";
+    })
+    .map((f) => ({
+      fund_id: f.id,
+      fund_name: f.name,
+      owed: myPerson.owed[f.id] as string,
+      due_at: f.due_at,
+    })),
+  still_owed: myPerson.still_owed,
+};
 export const fixtureData: WorkspaceData = {
+  funds: {
+    funds: fixtureFunds,
+    totals: fixtureFundTotals,
+    outside_summary: fixtureFundsOutside,
+  },
+  peopleDues: {
+    funds: fixtureFunds.map((f) => ({ id: f.id, name: f.name })),
+    people: fixtureFundPeople,
+  },
+  dues: fixtureDues,
   summary: {
     currency: "PKR",
     total_deposits: "135000.00",

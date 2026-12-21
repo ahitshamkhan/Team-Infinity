@@ -176,14 +176,16 @@ export function Badge({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "neutral" | "success" | "warning";
+  tone?: "neutral" | "success" | "warning" | "danger";
 }) {
   const cls =
     tone === "success"
       ? toneClass.green
       : tone === "warning"
         ? toneClass.amber
-        : toneClass.grey;
+        : tone === "danger"
+          ? toneClass.red
+          : toneClass.grey;
   return (
     <span
       className={`inline-flex h-[26px] items-center rounded-full px-[11px] text-xs font-bold whitespace-nowrap ${cls}`}
