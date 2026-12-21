@@ -99,4 +99,13 @@ export const RATE_LIMITS = {
     account: { prefix: "avatar:acct", maxCount: 15, windowSeconds: 900 },
     ip: { prefix: "avatar:ip", maxCount: 30, windowSeconds: 900 },
   },
+  noticeWrite: {
+    account: { prefix: "notice:acct", maxCount: 20, windowSeconds: 3600 },
+  },
+  extensionWrite: {
+    account: { prefix: "ext:acct", maxCount: 10, windowSeconds: 3600 },
+  },
+  notificationWrite: {
+    account: { prefix: "notif:acct", maxCount: 120, windowSeconds: 900 },
+  },
 } as const;

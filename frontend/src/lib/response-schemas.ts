@@ -97,6 +97,7 @@ const fund = z
     balance_left: amount,
   })
   .strict();
+const extensionStatus = z.enum(["pending", "approved", "rejected", "cancelled"]);
 const fundPerson = z
   .object({
     member_id: id,
@@ -105,6 +106,62 @@ const fundPerson = z
     paid: z.record(z.string(), amount),
     total_paid: amount,
     still_owed: amount,
+    effective_due_at: z.record(z.string(), z.string().nullable()),
+    extension_status: z.record(z.string(), extensionStatus.nullable()),
+  })
+  .strict();
+const notice = z
+  .object({
+    id,
+    title: z.string(),
+    body: z.string(),
+    kind: z.enum(["payment_due", "purchase", "general"]),
+    fund_id: id.nullable(),
+    fund_name: z.string().nullable(),
+    amount: amount.nullable(),
+    due_at: z.string().nullable(),
+    audience: z.enum(["everyone", "fund_members"]),
+    important: z.boolean(),
+    email_sent_at: z.string().nullable(),
+    created_by: id,
+    created_at: z.string(),
+    archived_at: z.string().nullable(),
+    version: z.number().int(),
+  })
+  .strict();
+const notification = z
+  .object({
+    id,
+    type: z.enum([
+      "notice",
+      "due_reminder",
+      "payment_recorded",
+      "extension_decision",
+      "extension_request",
+    ]),
+    title: z.string(),
+    body: z.string(),
+    link: z.string().nullable(),
+    created_at: z.string(),
+    read_at: z.string().nullable(),
+  })
+  .strict();
+const extension = z
+  .object({
+    id,
+    member_id: id,
+    member_name: z.string(),
+    user_id: id,
+    fund_id: id,
+    fund_name: z.string(),
+    requested_date: z.string(),
+    reason: z.string(),
+    status: extensionStatus,
+    decided_by: id.nullable(),
+    decided_at: z.string().nullable(),
+    decision_note: z.string().nullable(),
+    created_at: z.string(),
+    version: z.number().int(),
   })
   .strict();
 const registration = z
@@ -213,6 +270,8 @@ export function parseResponse(
               fund_name: z.string(),
               owed: amount,
               due_at: z.string().nullable(),
+              effective_due_at: z.string().nullable(),
+              extension_status: extensionStatus.nullable(),
             })
             .strict(),
         ),
@@ -224,6 +283,26 @@ export function parseResponse(
     /^\/admin\/funds\/[^/]+(\/members)?$/.test(route)
   )
     schema = fund;
+  else if (route === "/notices") schema = page(notice);
+  else if (route === "/admin/notices" || /^\/admin\/notices\/[^/]+$/.test(route))
+    schema = notice;
+  else if (route === "/me/notifications") schema = page(notification);
+  else if (route === "/me/notifications/count")
+    schema = z.object({ unread: z.number().int().nonnegative() }).strict();
+  else if (route === "/me/notifications/read-all")
+    schema = z.object({ updated: z.number().int().nonnegative() }).strict();
+  else if (/^\/me\/notifications\/[^/]+\/read$/.test(route))
+    schema = notification;
+  else if (route === "/admin/extensions" && method === "GET")
+    schema = page(extension);
+  else if (route === "/me/extensions" && method === "GET")
+    schema = page(extension);
+  else if (
+    route === "/me/extensions" ||
+    /^\/me\/extensions\/[^/]+\/cancel$/.test(route) ||
+    /^\/admin\/extensions\/[^/]+\/decide$/.test(route)
+  )
+    schema = extension;
   else if (route === "/members") schema = page(member);
   else if (route === "/groups") schema = z.array(group);
   else if (/^\/members\/[^/]+$/.test(route)) schema = member;

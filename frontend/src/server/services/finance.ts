@@ -6,6 +6,7 @@ import { mutate, type Tx } from "../db/mutation";
 import { AppError } from "../errors/app-error";
 import { audit, authority, avatarUrl } from "./identity";
 import { assertFundUsable } from "./funds";
+import { notify } from "./notifications";
 
 export const amountSchema = z
   .string()
@@ -371,6 +372,23 @@ export async function financialWrite(
         undefined,
         responseBody,
       );
+      const payer = row.memberId
+        ? await tx.user.findUnique({
+            where: { memberId: row.memberId },
+            select: { id: true, status: true },
+          })
+        : null;
+      if (payer?.status === "approved")
+        await notify(tx, [
+          {
+            userId: payer.id,
+            type: "payment_recorded",
+            title: "Payment recorded",
+            body: `PKR ${row.amount.toFixed(2)} was recorded${row.fund ? ` for ${row.fund.name}` : ""} on ${row.businessDate.toISOString().slice(0, 10)}.`,
+            link: "/deposits",
+            dedupeKey: `payment:${row.id}`,
+          },
+        ]);
     } else if (operation === "expense") {
       const row = await insertExpense(tx, a.user, expenseSchema.parse(input));
       await assertNonNegativeBalance(tx);

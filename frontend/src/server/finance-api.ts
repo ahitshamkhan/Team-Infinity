@@ -24,6 +24,7 @@ import {
   transactionView,
 } from "./services/finance";
 import { fundsApi } from "./funds-api";
+import { noticesApi } from "./notices-api";
 import type { Prisma } from "../generated/prisma/client";
 
 const q = z.string().trim().max(160).optional();
@@ -50,6 +51,8 @@ export async function financeApi(c: Context, path: string) {
   const method = c.request.method;
   const funds = await fundsApi(c, path);
   if (funds) return funds;
+  const notices = await noticesApi(c, path);
+  if (notices) return notices;
   if (
     method === "POST" &&
     (path === "deposits" ||

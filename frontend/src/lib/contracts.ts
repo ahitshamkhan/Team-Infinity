@@ -99,15 +99,69 @@ export interface FundPersonRow {
   paid: Record<string, string>;
   total_paid: string;
   still_owed: string;
+  /** fund id -> approved extension date if any, else the fund due date; null when not in the fund. */
+  effective_due_at: Record<string, string | null>;
+  /** fund id -> extension request state; null when the member never asked. */
+  extension_status: Record<string, ExtensionStatus | null>;
 }
+export type ExtensionStatus = "pending" | "approved" | "rejected" | "cancelled";
 export interface DuesView {
   rows: {
     fund_id: string;
     fund_name: string;
     owed: string;
     due_at: string | null;
+    effective_due_at: string | null;
+    extension_status: ExtensionStatus | null;
   }[];
   still_owed: string;
+}
+export interface NoticeView {
+  id: string;
+  title: string;
+  body: string;
+  kind: "payment_due" | "purchase" | "general";
+  fund_id: string | null;
+  fund_name: string | null;
+  amount: string | null;
+  due_at: string | null;
+  audience: "everyone" | "fund_members";
+  important: boolean;
+  email_sent_at: string | null;
+  created_by: string;
+  created_at: string;
+  archived_at: string | null;
+  version: number;
+}
+export interface NotificationView {
+  id: string;
+  type:
+    | "notice"
+    | "due_reminder"
+    | "payment_recorded"
+    | "extension_decision"
+    | "extension_request";
+  title: string;
+  body: string;
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+export interface ExtensionRequestView {
+  id: string;
+  member_id: string;
+  member_name: string;
+  user_id: string;
+  fund_id: string;
+  fund_name: string;
+  requested_date: string;
+  reason: string;
+  status: ExtensionStatus;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+  version: number;
 }
 export interface SummaryView {
   currency: "PKR";
@@ -162,6 +216,9 @@ export interface WorkspaceData {
   peopleDues?: PeopleDuesData;
   /** The signed-in member's own dues (overview screens). */
   dues?: DuesView;
+  notices?: PageResult<NoticeView>;
+  notifications?: PageResult<NotificationView>;
+  extensions?: PageResult<ExtensionRequestView>;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;

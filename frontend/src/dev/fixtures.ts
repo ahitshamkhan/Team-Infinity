@@ -8,6 +8,9 @@ import type {
   FundPersonRow,
   FundTotalsView,
   FundOutsideSummaryView,
+  NoticeView,
+  NotificationView,
+  ExtensionRequestView,
 } from "@/lib/contracts";
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -239,6 +242,18 @@ export const fixtureFundPeople: FundPersonRow[] = members.map((m) => {
         .reduce((s, t) => s + cents(t.amount), 0),
     ),
     still_owed: money(still),
+    effective_due_at: Object.fromEntries(
+      fundIds.map((fid, f) => [
+        fid,
+        owed[fid] === null || !fundDefs[f].per ? null : "2026-12-31T00:00:00Z",
+      ]),
+    ),
+    extension_status: Object.fromEntries(
+      fundIds.map((fid) => [
+        fid,
+        m.id === members[1].id && fid === fundIds[2] ? "pending" : null,
+      ]),
+    ),
   };
 });
 export const fixtureProfile: SelfView = {
@@ -264,10 +279,121 @@ const fixtureDues: DuesView = {
       fund_name: f.name,
       owed: myPerson.owed[f.id] as string,
       due_at: f.due_at,
+      effective_due_at: myPerson.effective_due_at[f.id],
+      extension_status: myPerson.extension_status[f.id],
     })),
   still_owed: myPerson.still_owed,
 };
+export const fixtureNotices: NoticeView[] = [
+  {
+    id: uuid(900),
+    title: "Second installment due",
+    body: "Please clear the second installment before the due date.",
+    kind: "payment_due",
+    fund_id: fundIds[2],
+    fund_name: fundDefs[2].name,
+    amount: "5000.00",
+    due_at: "2026-12-31T00:00:00Z",
+    audience: "fund_members",
+    important: true,
+    email_sent_at: "2026-12-01T09:00:00Z",
+    created_by: uuid(501),
+    created_at: "2026-12-01T09:00:00Z",
+    archived_at: null,
+    version: 1,
+  },
+  {
+    id: uuid(901),
+    title: "Group purchase planned",
+    body: "We plan to buy shared supplies next week.",
+    kind: "purchase",
+    fund_id: null,
+    fund_name: null,
+    amount: null,
+    due_at: null,
+    audience: "everyone",
+    important: false,
+    email_sent_at: null,
+    created_by: uuid(501),
+    created_at: "2026-12-05T09:00:00Z",
+    archived_at: null,
+    version: 1,
+  },
+  {
+    id: uuid(902),
+    title: "Meeting on Friday",
+    body: "General meeting after prayers.",
+    kind: "general",
+    fund_id: null,
+    fund_name: null,
+    amount: null,
+    due_at: null,
+    audience: "everyone",
+    important: true,
+    email_sent_at: null,
+    created_by: uuid(501),
+    created_at: "2026-12-10T09:00:00Z",
+    archived_at: null,
+    version: 1,
+  },
+];
+export const fixtureNotifications: NotificationView[] = [
+  {
+    id: uuid(910),
+    type: "notice",
+    title: "Second installment due",
+    body: "Please clear the second installment before the due date.",
+    link: "/overview",
+    created_at: "2026-12-01T09:00:00Z",
+    read_at: null,
+  },
+  {
+    id: uuid(911),
+    type: "payment_recorded",
+    title: "Payment recorded",
+    body: "PKR 5000.00 was recorded on 2026-12-03.",
+    link: "/deposits",
+    created_at: "2026-12-03T09:00:00Z",
+    read_at: "2026-12-03T10:00:00Z",
+  },
+  {
+    id: uuid(912),
+    type: "extension_request",
+    title: "Extension requested",
+    body: "Sample Member asked to pay a fund by 2027-01-15.",
+    link: "/admin/funds",
+    created_at: "2026-12-12T09:00:00Z",
+    read_at: null,
+  },
+];
+export const fixtureExtensions: ExtensionRequestView[] = [
+  {
+    id: uuid(920),
+    member_id: members[1].id,
+    member_name: members[1].name,
+    user_id: uuid(502),
+    fund_id: fundIds[2],
+    fund_name: fundDefs[2].name,
+    requested_date: "2027-01-15",
+    reason: "Salary is delayed this month.",
+    status: "pending",
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
+    created_at: "2026-12-12T09:00:00Z",
+    version: 1,
+  },
+];
+const onePage = <T,>(items: T[]) => ({
+  items,
+  total: items.length,
+  page: 1,
+  page_size: 25,
+});
 export const fixtureData: WorkspaceData = {
+  notices: onePage(fixtureNotices),
+  notifications: onePage(fixtureNotifications),
+  extensions: onePage(fixtureExtensions),
   funds: {
     funds: fixtureFunds,
     totals: fixtureFundTotals,

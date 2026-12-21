@@ -42,6 +42,7 @@ model Member {
   user            User?
   transactions    Transaction[]
   fundMemberships FundMember[]
+  extensionRequests ExtensionRequest[]
 
   @@index([groupId])
   @@map("members")
@@ -94,6 +95,10 @@ model User {
   idempotencyRequests  IdempotencyRequest[]
   avatar               UserAvatar?
   createdFunds         Fund[]
+  createdNotices       Notice[]
+  notifications        Notification[]
+  extensionRequests    ExtensionRequest[]       @relation("ExtensionRequester")
+  decidedExtensions    ExtensionRequest[]       @relation("ExtensionDecider")
 
   @@index([status, createdAt, id])
   @@map("users")
@@ -282,6 +287,8 @@ model Fund {
   creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict)
   members      FundMember[]
   transactions Transaction[]
+  notices      Notice[]
+  extensionRequests ExtensionRequest[]
 
   @@index([sortOrder, name])
   @@map("funds")
@@ -301,4 +308,82 @@ model FundMember {
   @@id([fundId, memberId])
   @@index([memberId])
   @@map("fund_members")
+}
+
+// ======================================================
+// 14. NOTICE
+// ======================================================
+
+model Notice {
+  id          String    @id @db.Uuid
+  title       String    @db.VarChar(120)
+  body        String    @db.VarChar(2000)
+  kind        String    @db.VarChar(16)
+  fundId      String?   @map("fund_id") @db.Uuid
+  amount      Decimal?  @db.Decimal(14, 2)
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  audience    String    @db.VarChar(16)
+  important   Boolean   @default(true)
+  emailSentAt DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  version     Int       @default(1)
+
+  fund    Fund? @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  creator User  @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([archivedAt, dueAt])
+  @@index([fundId])
+  @@map("notices")
+}
+
+// ======================================================
+// 15. NOTIFICATION
+// ======================================================
+
+model Notification {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  type       String    @db.VarChar(24)
+  title      String    @db.VarChar(160)
+  body       String    @db.VarChar(500)
+  link       String?   @db.VarChar(200)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  dedupeKey  String?   @unique @map("dedupe_key") @db.VarChar(120)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+// ======================================================
+// 16. EXTENSION REQUEST
+// ======================================================
+
+model ExtensionRequest {
+  id            String    @id @db.Uuid
+  memberId      String    @map("member_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  fundId        String    @map("fund_id") @db.Uuid
+  requestedDate DateTime  @map("requested_date") @db.Date
+  reason        String    @db.VarChar(500)
+  status        String    @db.VarChar(10)
+  decidedBy     String?   @map("decided_by") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote  String?   @map("decision_note") @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  version       Int       @default(1)
+
+  member  Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  user    User   @relation("ExtensionRequester", fields: [userId], references: [id], onDelete: Restrict)
+  fund    Fund   @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  decider User?  @relation("ExtensionDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([memberId, fundId])
+  @@index([userId])
+  @@map("extension_requests")
 }

@@ -11,6 +11,20 @@ import {
   type FundInput,
   type FundTable,
 } from "./fund-math";
+import {
+  effectiveDueAt,
+  extensionStatusOf,
+  type ExtensionStatus,
+} from "./notice-rules";
+
+export type FundTableX = Omit<FundTable, "people"> & {
+  people: (FundTable["people"][number] & {
+    /** fund id -> approved extension date if any, else the fund due date; null when not in the fund. */
+    effective_due_at: Record<string, string | null>;
+    /** fund id -> pending / approved / latest rejected or cancelled; null when none. */
+    extension_status: Record<string, ExtensionStatus | null>;
+  })[];
+};
 
 // Zero is allowed here (unlike transaction amounts): a fund may carry a 0.00 per-person amount.
 const fundAmountSchema = z
@@ -70,8 +84,8 @@ const toInput = (f: FundRow): FundInput => ({
 });
 
 /** Loads everything the Excel-style tables need inside one snapshot and computes them. */
-export async function loadFundTable(tx: Tx): Promise<FundTable> {
-  const [funds, roster, deposits, expenses] = await Promise.all([
+export async function loadFundTable(tx: Tx): Promise<FundTableX> {
+  const [funds, roster, deposits, expenses, extensions] = await Promise.all([
     tx.fund.findMany({ include: { members: { select: { memberId: true } } } }),
     tx.member.findMany({ select: { id: true, name: true } }),
     tx.transaction.groupBy({
@@ -84,8 +98,17 @@ export async function loadFundTable(tx: Tx): Promise<FundTable> {
       where: { kind: "expense", status: "active" },
       _sum: { amount: true },
     }),
+    tx.extensionRequest.findMany({
+      select: {
+        memberId: true,
+        fundId: true,
+        status: true,
+        requestedDate: true,
+        createdAt: true,
+      },
+    }),
   ]);
-  return computeFundTable({
+  const table = computeFundTable({
     funds: funds.map(toInput),
     roster,
     deposits: deposits.map((d) => ({
@@ -98,6 +121,38 @@ export async function loadFundTable(tx: Tx): Promise<FundTable> {
       amount: e._sum.amount ?? new Prisma.Decimal(0),
     })),
   });
+  const byKey = new Map<string, typeof extensions>();
+  for (const r of extensions) {
+    const k = `${r.memberId}:${r.fundId}`;
+    byKey.set(k, [...(byKey.get(k) ?? []), r]);
+  }
+  const dueOf = new Map(funds.map((f) => [f.id, f.dueAt]));
+  return {
+    ...table,
+    people: table.people.map((p) => {
+      const effective: Record<string, string | null> = {};
+      const status: Record<string, ExtensionStatus | null> = {};
+      for (const f of table.funds) {
+        const mine = byKey.get(`${p.member_id}:${f.id}`) ?? [];
+        status[f.id] = extensionStatusOf(
+          mine.map((r) => ({
+            status: r.status as ExtensionStatus,
+            createdAt: r.createdAt,
+          })),
+        );
+        effective[f.id] =
+          p.owed[f.id] === null
+            ? null
+            : effectiveDueAt(
+                dueOf.get(f.id) ?? null,
+                mine
+                  .filter((r) => r.status === "approved")
+                  .map((r) => r.requestedDate.toISOString().slice(0, 10)),
+              );
+      }
+      return { ...p, effective_due_at: effective, extension_status: status };
+    }),
+  };
 }
 
 export async function fundDetail(tx: Tx, id: string) {
@@ -110,6 +165,8 @@ export async function fundDetail(tx: Tx, id: string) {
       ...p,
       owed: { [id]: p.owed[id] },
       paid: { [id]: p.paid[id] },
+      effective_due_at: { [id]: p.effective_due_at[id] },
+      extension_status: { [id]: p.extension_status[id] },
     }));
   return { fund, people };
 }
@@ -129,6 +186,8 @@ export async function memberDues(tx: Tx, memberId: string | null) {
       fund_name: f.name,
       owed: me.owed[f.id] as string,
       due_at: f.due_at,
+      effective_due_at: me.effective_due_at[f.id],
+      extension_status: me.extension_status[f.id],
     }));
   return { rows, still_owed: me.still_owed };
 }
