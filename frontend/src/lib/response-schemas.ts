@@ -62,6 +62,8 @@ const transaction = z
     group_id: id.nullable(),
     group_code_snapshot: z.string().nullable(),
     group_name_snapshot: z.string().nullable(),
+    fund_id: id.nullable(),
+    fund_name: z.string().nullable(),
     expense_category: z.enum(["group", "collective"]).nullable(),
     recorded_by: id,
     recorded_by_name_snapshot: z.string(),
@@ -72,6 +74,113 @@ const transaction = z
     void_reason: z.string().nullable(),
     replaces_id: id.nullable(),
     replacement_id: id.nullable(),
+  })
+  .strict();
+const nullableAmount = amount.nullable();
+const fund = z
+  .object({
+    id,
+    name: z.string(),
+    per_person_amount: nullableAmount,
+    applies_to: z.enum(["everyone", "selected", "none"]),
+    in_summary: z.boolean(),
+    sort_order: z.number().int(),
+    due_at: z.string().nullable(),
+    status: z.enum(["open", "closed"]),
+    version: z.number().int(),
+    member_count: z.number().int().nonnegative(),
+    member_ids: z.array(id),
+    expected_total: nullableAmount,
+    collected: amount,
+    still_to_collect: nullableAmount,
+    spent: amount,
+    balance_left: amount,
+  })
+  .strict();
+const extensionStatus = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "cancelled",
+]);
+const fundPerson = z
+  .object({
+    member_id: id,
+    name: z.string(),
+    owed: z.record(z.string(), nullableAmount),
+    paid: z.record(z.string(), amount),
+    total_paid: amount,
+    still_owed: amount,
+    effective_due_at: z.record(z.string(), z.string().nullable()),
+    extension_status: z.record(z.string(), extensionStatus.nullable()),
+  })
+  .strict();
+const notice = z
+  .object({
+    id,
+    title: z.string(),
+    body: z.string(),
+    kind: z.enum(["payment_due", "purchase", "general"]),
+    items: z.string().nullable(),
+    fund_id: id.nullable(),
+    fund_name: z.string().nullable(),
+    amount: amount.nullable(),
+    total_cost: amount.nullable(),
+    per_person_amount: amount.nullable(),
+    purchase_at: z.string().nullable(),
+    due_at: z.string().nullable(),
+    audience: z.enum(["everyone", "groups", "fund_members"]),
+    groups: z.array(
+      z.object({ id, code: z.string(), name: z.string() }).strict(),
+    ),
+    important: z.boolean(),
+    email_sent_at: z.string().nullable(),
+    created_by: id,
+    created_at: z.string(),
+    archived_at: z.string().nullable(),
+    version: z.number().int(),
+    applies_to_me: z.boolean(),
+    my_owed: amount.nullable(),
+    my_status: z.enum(["owes", "paid", "not_included", "extended"]),
+    progress: z
+      .object({ collected: amount, expected: amount })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+const notification = z
+  .object({
+    id,
+    type: z.enum([
+      "notice",
+      "due_reminder",
+      "payment_recorded",
+      "extension_decision",
+      "extension_request",
+    ]),
+    title: z.string(),
+    body: z.string(),
+    link: z.string().nullable(),
+    created_at: z.string(),
+    read_at: z.string().nullable(),
+  })
+  .strict();
+const extension = z
+  .object({
+    id,
+    member_id: id,
+    member_name: z.string(),
+    user_id: id,
+    fund_id: id,
+    fund_name: z.string(),
+    requested_date: z.string(),
+    reason: z.string(),
+    status: extensionStatus,
+    decided_by: id.nullable(),
+    decided_at: z.string().nullable(),
+    decision_note: z.string().nullable(),
+    created_at: z.string(),
+    version: z.number().int(),
   })
   .strict();
 const registration = z
@@ -143,6 +252,79 @@ export function parseResponse(
         group_count: z.number().int(),
       })
       .strict();
+  else if (route === "/funds")
+    schema = z
+      .object({
+        funds: z.array(fund),
+        totals: z
+          .object({
+            expected_total: amount,
+            collected: amount,
+            still_to_collect: amount,
+            spent: amount,
+            balance_left: amount,
+          })
+          .strict(),
+        outside_summary: z
+          .object({ collected: amount, spent: amount, balance_left: amount })
+          .strict(),
+      })
+      .strict();
+  else if (route === "/funds/people")
+    schema = z
+      .object({
+        funds: z.array(z.object({ id, name: z.string() }).strict()),
+        people: z.array(fundPerson),
+      })
+      .strict();
+  else if (/^\/funds\/[^/]+$/.test(route))
+    schema = z.object({ fund, people: z.array(fundPerson) }).strict();
+  else if (route === "/me/dues")
+    schema = z
+      .object({
+        rows: z.array(
+          z
+            .object({
+              fund_id: id,
+              fund_name: z.string(),
+              owed: amount,
+              due_at: z.string().nullable(),
+              effective_due_at: z.string().nullable(),
+              extension_status: extensionStatus.nullable(),
+            })
+            .strict(),
+        ),
+        still_owed: amount,
+      })
+      .strict();
+  else if (
+    route === "/admin/funds" ||
+    /^\/admin\/funds\/[^/]+(\/members)?$/.test(route)
+  )
+    schema = fund;
+  else if (route === "/notices") schema = page(notice);
+  else if (
+    route === "/admin/notices" ||
+    /^\/admin\/notices\/[^/]+$/.test(route)
+  )
+    schema = notice;
+  else if (route === "/me/notifications") schema = page(notification);
+  else if (route === "/me/notifications/count")
+    schema = z.object({ unread: z.number().int().nonnegative() }).strict();
+  else if (route === "/me/notifications/read-all")
+    schema = z.object({ updated: z.number().int().nonnegative() }).strict();
+  else if (/^\/me\/notifications\/[^/]+\/read$/.test(route))
+    schema = notification;
+  else if (route === "/admin/extensions" && method === "GET")
+    schema = page(extension);
+  else if (route === "/me/extensions" && method === "GET")
+    schema = page(extension);
+  else if (
+    route === "/me/extensions" ||
+    /^\/me\/extensions\/[^/]+\/cancel$/.test(route) ||
+    /^\/admin\/extensions\/[^/]+\/decide$/.test(route)
+  )
+    schema = extension;
   else if (route === "/members") schema = page(member);
   else if (route === "/groups") schema = z.array(group);
   else if (/^\/members\/[^/]+$/.test(route)) schema = member;

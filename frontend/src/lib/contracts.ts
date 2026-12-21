@@ -40,6 +40,8 @@ export interface TransactionView {
   group_id: string | null;
   group_code_snapshot: string | null;
   group_name_snapshot: string | null;
+  fund_id: string | null;
+  fund_name: string | null;
   expense_category: "group" | "collective" | null;
   recorded_by: string;
   recorded_by_name_snapshot: string;
@@ -50,6 +52,128 @@ export interface TransactionView {
   voided_at: string | null;
   replaces_id: string | null;
   replacement_id: string | null;
+}
+export type FundAppliesTo = "everyone" | "selected" | "none";
+export interface FundView {
+  id: string;
+  name: string;
+  per_person_amount: string | null;
+  applies_to: FundAppliesTo;
+  in_summary: boolean;
+  sort_order: number;
+  due_at: string | null;
+  status: "open" | "closed";
+  version: number;
+  member_count: number;
+  /** Explicit member list; empty unless applies_to is "selected". */
+  member_ids: string[];
+  expected_total: string | null;
+  collected: string;
+  still_to_collect: string | null;
+  spent: string;
+  balance_left: string;
+}
+/** Body of PUT /admin/funds/:id/members; the response is the updated FundView (version bumped). */
+export interface FundMembersInput {
+  member_ids: string[];
+  expected_version: number;
+}
+export interface FundTotalsView {
+  expected_total: string;
+  collected: string;
+  still_to_collect: string;
+  spent: string;
+  balance_left: string;
+}
+export interface FundOutsideSummaryView {
+  collected: string;
+  spent: string;
+  balance_left: string;
+}
+export interface FundPersonRow {
+  member_id: string;
+  name: string;
+  /** fund id -> amount still owed; null = not part of that fund; "0.00" = paid. */
+  owed: Record<string, string | null>;
+  /** fund id -> active deposits into that fund. */
+  paid: Record<string, string>;
+  total_paid: string;
+  still_owed: string;
+  /** fund id -> approved extension date if any, else the fund due date; null when not in the fund. */
+  effective_due_at: Record<string, string | null>;
+  /** fund id -> extension request state; null when the member never asked. */
+  extension_status: Record<string, ExtensionStatus | null>;
+}
+export type ExtensionStatus = "pending" | "approved" | "rejected" | "cancelled";
+export interface DuesView {
+  rows: {
+    fund_id: string;
+    fund_name: string;
+    owed: string;
+    due_at: string | null;
+    effective_due_at: string | null;
+    extension_status: ExtensionStatus | null;
+  }[];
+  still_owed: string;
+}
+export interface NoticeView {
+  id: string;
+  title: string;
+  body: string;
+  kind: "payment_due" | "purchase" | "general";
+  /** One item per line. */
+  items: string | null;
+  fund_id: string | null;
+  fund_name: string | null;
+  amount: string | null;
+  total_cost: string | null;
+  per_person_amount: string | null;
+  purchase_at: string | null;
+  due_at: string | null;
+  audience: "everyone" | "groups" | "fund_members";
+  groups: { id: string; code: string; name: string }[];
+  important: boolean;
+  email_sent_at: string | null;
+  created_by: string;
+  created_at: string;
+  archived_at: string | null;
+  version: number;
+  /** The signed-in member is part of the audience (administrator rights ignored). */
+  applies_to_me: boolean;
+  /** Still owed into the linked fund; null when there is no fund or the member is not in it. */
+  my_owed: string | null;
+  my_status: "owes" | "paid" | "not_included" | "extended";
+  progress: { collected: string; expected: string } | null;
+}
+export interface NotificationView {
+  id: string;
+  type:
+    | "notice"
+    | "due_reminder"
+    | "payment_recorded"
+    | "extension_decision"
+    | "extension_request";
+  title: string;
+  body: string;
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+export interface ExtensionRequestView {
+  id: string;
+  member_id: string;
+  member_name: string;
+  user_id: string;
+  fund_id: string;
+  fund_name: string;
+  requested_date: string;
+  reason: string;
+  status: ExtensionStatus;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+  version: number;
 }
 export interface SummaryView {
   currency: "PKR";
@@ -87,8 +211,31 @@ export interface PageResult<T> {
   page: number;
   page_size: number;
 }
+export interface FundsData {
+  funds: FundView[];
+  totals: FundTotalsView;
+  outside_summary: FundOutsideSummaryView;
+}
+export interface PeopleDuesData {
+  funds: { id: string; name: string }[];
+  people: FundPersonRow[];
+}
 export interface WorkspaceData {
   summary: SummaryView;
+  /** Loaded for screens that show or pick funds. */
+  funds?: FundsData;
+  /** Loaded for the People table, fund pages and member dues. */
+  peopleDues?: PeopleDuesData;
+  /** The signed-in member's own dues (overview screens). */
+  dues?: DuesView;
+  notices?: PageResult<NoticeView>;
+  notifications?: PageResult<NotificationView>;
+  /** The signed-in member's own extension requests (overview). */
+  myExtensions?: PageResult<ExtensionRequestView>;
+  /** Administrator list of all extension requests (extensions screen). */
+  extensions?: PageResult<ExtensionRequestView>;
+  /** Pending extension requests, for the administrator sidebar badge. */
+  pendingExtensions?: number;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -112,7 +259,14 @@ export type Screen =
   | "manage-groups"
   | "record-deposit"
   | "record-expense"
-  | "audit";
+  | "audit"
+  | "funds"
+  | "fund-detail"
+  | "people-dues"
+  | "manage-funds"
+  | "notifications"
+  | "manage-notices"
+  | "extensions";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -130,4 +284,11 @@ export const screenTitles: Record<Screen, string> = {
   "record-deposit": "Deposit management",
   "record-expense": "Expense management",
   audit: "Audit history",
+  funds: "Funds & dues",
+  "fund-detail": "Fund record",
+  "people-dues": "People & dues",
+  "manage-funds": "Fund management",
+  notifications: "Notifications",
+  "manage-notices": "Notice management",
+  extensions: "Extension requests",
 };

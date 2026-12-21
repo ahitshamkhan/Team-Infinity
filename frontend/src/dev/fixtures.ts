@@ -1,5 +1,17 @@
 // Synthetic development data. Loaded only behind the server development route gate.
-import type { WorkspaceData, SelfView, TransactionView } from "@/lib/contracts";
+import type {
+  WorkspaceData,
+  SelfView,
+  TransactionView,
+  DuesView,
+  FundView,
+  FundPersonRow,
+  FundTotalsView,
+  FundOutsideSummaryView,
+  NoticeView,
+  NotificationView,
+  ExtensionRequestView,
+} from "@/lib/contracts";
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const amounts = [
@@ -31,6 +43,35 @@ const members = Array.from({ length: 26 }, (_, i) => ({
   avatar_url: null,
   version: 1,
 }));
+// Fund definitions mirror the Excel tracker. Money is held as integer cents so the
+// synthetic totals stay exact; these figures are display data, never authoritative.
+const fundDefs = [
+  { name: "First Payment", per: 250, applies: "everyone", inSummary: true },
+  { name: "Second Payment", per: 60, applies: "everyone", inSummary: true },
+  { name: "Third Payment", per: 1000, applies: "everyone", inSummary: true },
+  {
+    name: "Fourth Payment (6K)",
+    per: 6000,
+    applies: "selected",
+    inSummary: true,
+  },
+  {
+    name: "Fifth Payment (10K)",
+    per: 10000,
+    applies: "selected",
+    inSummary: true,
+  },
+  { name: "Unassigned", per: null, applies: "none", inSummary: true },
+  { name: "Extra", per: null, applies: "none", inSummary: false },
+] as const;
+const fundIds = fundDefs.map((_, i) => uuid(800 + i));
+// Which deposit / expense belongs to which fund (index into fundDefs).
+const depositFund = [2, 2, 3, 4, 1, 6];
+const expenseFund = [3, 2];
+const selectedMembers: Record<number, number[]> = {
+  3: [0, 1, 2, 3, 4, 5],
+  4: [0, 1, 2],
+};
 const base = {
   currency: "PKR" as const,
   recorded_by: uuid(501),
@@ -56,6 +97,8 @@ const deposits: TransactionView[] = amounts.map((amount, i) => ({
   group_id: groups[i].id,
   group_code_snapshot: groups[i].code,
   group_name_snapshot: groups[i].name,
+  fund_id: fundIds[depositFund[i]],
+  fund_name: fundDefs[depositFund[i]].name,
   expense_category: null,
 }));
 const expenses: TransactionView[] = [
@@ -72,6 +115,8 @@ const expenses: TransactionView[] = [
     group_id: groups[0].id,
     group_code_snapshot: groups[0].code,
     group_name_snapshot: groups[0].name,
+    fund_id: fundIds[expenseFund[0]],
+    fund_name: fundDefs[expenseFund[0]].name,
     expense_category: "group",
   },
   {
@@ -87,6 +132,8 @@ const expenses: TransactionView[] = [
     group_id: null,
     group_code_snapshot: null,
     group_name_snapshot: null,
+    fund_id: fundIds[expenseFund[1]],
+    fund_name: fundDefs[expenseFund[1]].name,
     expense_category: "collective",
   },
 ];
@@ -105,6 +152,110 @@ const transactions = [...deposits, ...expenses, voided].sort(
   (a, b) =>
     b.business_date.localeCompare(a.business_date) || b.id.localeCompare(a.id),
 );
+const cents = (amount: string) => Math.round(Number(amount) * 100);
+const money = (c: number) => (c / 100).toFixed(2);
+const memberIdsOf = (f: number) =>
+  fundDefs[f].applies === "everyone"
+    ? members.map((m) => m.id)
+    : fundDefs[f].applies === "selected"
+      ? selectedMembers[f].map((i) => members[i].id)
+      : [];
+const active = [...deposits, ...expenses];
+const sumFund = (kind: string, f: number) =>
+  active
+    .filter((t) => t.kind === kind && t.fund_id === fundIds[f])
+    .reduce((s, t) => s + cents(t.amount), 0);
+export const fixtureFunds: FundView[] = fundDefs.map((d, f) => {
+  const ids = memberIdsOf(f);
+  const expected = d.per ? d.per * 100 * ids.length : null;
+  const collected = sumFund("deposit", f);
+  const spent = sumFund("expense", f);
+  return {
+    id: fundIds[f],
+    name: d.name,
+    per_person_amount: d.per ? money(d.per * 100) : null,
+    applies_to: d.applies,
+    in_summary: d.inSummary,
+    sort_order: f,
+    due_at: d.per ? "2026-12-31T00:00:00Z" : null,
+    status: "open",
+    version: 1,
+    member_count: ids.length,
+    member_ids: d.applies === "selected" ? ids : [],
+    expected_total: expected === null ? null : money(expected),
+    collected: money(collected),
+    still_to_collect:
+      expected === null ? null : money(Math.max(0, expected - collected)),
+    spent: money(spent),
+    balance_left: money(collected - spent),
+  };
+});
+const inSummary = fundDefs.map((d) => d.inSummary);
+const totalOf = (pick: (f: FundView) => string | null) =>
+  fixtureFunds.reduce(
+    (s, f, i) => (inSummary[i] ? s + cents(pick(f) ?? "0") : s),
+    0,
+  );
+export const fixtureFundTotals: FundTotalsView = {
+  expected_total: money(totalOf((f) => f.expected_total)),
+  collected: money(totalOf((f) => f.collected)),
+  still_to_collect: money(totalOf((f) => f.still_to_collect)),
+  spent: money(totalOf((f) => f.spent)),
+  balance_left: money(totalOf((f) => f.balance_left)),
+};
+const outCollected =
+  deposits.reduce((s, t) => s + cents(t.amount), 0) -
+  cents(fixtureFundTotals.collected);
+const outSpent =
+  expenses.reduce((s, t) => s + cents(t.amount), 0) -
+  cents(fixtureFundTotals.spent);
+export const fixtureFundsOutside: FundOutsideSummaryView = {
+  collected: money(outCollected),
+  spent: money(outSpent),
+  balance_left: money(outCollected - outSpent),
+};
+export const fixtureFundPeople: FundPersonRow[] = members.map((m) => {
+  const owed: Record<string, string | null> = {};
+  const paid: Record<string, string> = {};
+  let still = 0;
+  fundDefs.forEach((d, f) => {
+    const p = deposits
+      .filter((t) => t.member_id === m.id && t.fund_id === fundIds[f])
+      .reduce((s, t) => s + cents(t.amount), 0);
+    paid[fundIds[f]] = money(p);
+    if (!memberIdsOf(f).includes(m.id)) {
+      owed[fundIds[f]] = null;
+      return;
+    }
+    const o = Math.max(0, (d.per ?? 0) * 100 - p);
+    owed[fundIds[f]] = money(o);
+    still += o;
+  });
+  return {
+    member_id: m.id,
+    name: m.name,
+    owed,
+    paid,
+    total_paid: money(
+      deposits
+        .filter((t) => t.member_id === m.id)
+        .reduce((s, t) => s + cents(t.amount), 0),
+    ),
+    still_owed: money(still),
+    effective_due_at: Object.fromEntries(
+      fundIds.map((fid, f) => [
+        fid,
+        owed[fid] === null || !fundDefs[f].per ? null : "2026-12-31T00:00:00Z",
+      ]),
+    ),
+    extension_status: Object.fromEntries(
+      fundIds.map((fid) => [
+        fid,
+        m.id === members[1].id && fid === fundIds[2] ? "pending" : null,
+      ]),
+    ),
+  };
+});
 export const fixtureProfile: SelfView = {
   user_id: uuid(501),
   name: "Sample Administrator",
@@ -116,7 +267,225 @@ export const fixtureProfile: SelfView = {
   session_kind: "full",
   session_expires_at: "2026-11-25T12:00:00Z",
 };
+const myPerson = fixtureFundPeople[0];
+const fixtureDues: DuesView = {
+  rows: fixtureFunds
+    .filter((f) => {
+      const owed = myPerson.owed[f.id];
+      return owed !== null && owed !== "0.00";
+    })
+    .map((f) => ({
+      fund_id: f.id,
+      fund_name: f.name,
+      owed: myPerson.owed[f.id] as string,
+      due_at: f.due_at,
+      effective_due_at: myPerson.effective_due_at[f.id],
+      extension_status: myPerson.extension_status[f.id],
+    })),
+  still_owed: myPerson.still_owed,
+};
+export const fixtureNotices: NoticeView[] = [
+  {
+    id: uuid(900),
+    title: "Second installment due",
+    body: "Please clear the second installment before the due date.",
+    kind: "payment_due",
+    items: null,
+    fund_id: fundIds[2],
+    fund_name: fundDefs[2].name,
+    amount: "5000.00",
+    total_cost: null,
+    per_person_amount: null,
+    purchase_at: null,
+    due_at: "2026-12-31T00:00:00Z",
+    audience: "fund_members",
+    important: true,
+    email_sent_at: "2026-12-01T09:00:00Z",
+    created_by: uuid(501),
+    created_at: "2026-12-01T09:00:00Z",
+    archived_at: null,
+    version: 1,
+    groups: [],
+    applies_to_me: true,
+    my_owed: myPerson.owed[fundIds[2]],
+    my_status: "owes",
+    progress: null,
+  },
+  {
+    id: uuid(901),
+    title: "Group purchase planned",
+    body: "We plan to buy shared supplies next week.",
+    kind: "purchase",
+    items: null,
+    fund_id: null,
+    fund_name: null,
+    amount: null,
+    total_cost: null,
+    per_person_amount: null,
+    purchase_at: null,
+    due_at: null,
+    audience: "everyone",
+    important: false,
+    email_sent_at: null,
+    created_by: uuid(501),
+    created_at: "2026-12-05T09:00:00Z",
+    archived_at: null,
+    version: 1,
+    groups: [],
+    applies_to_me: true,
+    my_owed: null,
+    my_status: "not_included",
+    progress: null,
+  },
+  {
+    id: uuid(902),
+    title: "Meeting on Friday",
+    body: "General meeting after prayers.",
+    kind: "general",
+    items: null,
+    fund_id: null,
+    fund_name: null,
+    amount: null,
+    total_cost: null,
+    per_person_amount: null,
+    purchase_at: null,
+    due_at: null,
+    audience: "everyone",
+    important: true,
+    email_sent_at: null,
+    created_by: uuid(501),
+    created_at: "2026-12-10T09:00:00Z",
+    archived_at: null,
+    version: 1,
+    groups: [],
+    applies_to_me: true,
+    my_owed: null,
+    my_status: "not_included",
+    progress: null,
+  },
+  {
+    id: uuid(903),
+    title: "Buy cleaning supplies",
+    body: "We are buying shared supplies for the hall.",
+    kind: "purchase",
+    items: "Floor cleaner\nBroom and mop\nGarbage bags\nGloves\nSponges",
+    fund_id: null,
+    fund_name: null,
+    amount: null,
+    total_cost: "13000.00",
+    per_person_amount: "500.00",
+    purchase_at: "2027-03-15T10:00:00Z",
+    due_at: null,
+    audience: "everyone",
+    groups: [],
+    important: false,
+    email_sent_at: null,
+    created_by: uuid(501),
+    created_at: "2026-12-15T09:00:00Z",
+    archived_at: null,
+    version: 1,
+    applies_to_me: true,
+    my_owed: null,
+    my_status: "not_included",
+    progress: null,
+  },
+  {
+    id: uuid(904),
+    title: "Projector for groups 1 and 2",
+    body: "Each person in these groups pays towards the projector.",
+    kind: "purchase",
+    items: "Projector\nHDMI cable",
+    fund_id: fundIds[3],
+    fund_name: fundDefs[3].name,
+    amount: null,
+    total_cost: "36000.00",
+    per_person_amount: "6000.00",
+    purchase_at: "2027-03-20T09:00:00Z",
+    due_at: null,
+    audience: "groups",
+    groups: [
+      { id: groups[0].id, code: groups[0].code, name: groups[0].name },
+      { id: groups[1].id, code: groups[1].code, name: groups[1].name },
+    ],
+    important: true,
+    email_sent_at: "2026-12-16T09:00:00Z",
+    created_by: uuid(501),
+    created_at: "2026-12-16T09:00:00Z",
+    archived_at: null,
+    version: 1,
+    applies_to_me: true,
+    my_owed: "6000.00",
+    my_status: "owes",
+    progress: { collected: "12000.00", expected: "36000.00" },
+  },
+];
+export const fixtureNotifications: NotificationView[] = [
+  {
+    id: uuid(910),
+    type: "notice",
+    title: "Second installment due",
+    body: "Please clear the second installment before the due date.",
+    link: "/overview",
+    created_at: "2026-12-01T09:00:00Z",
+    read_at: null,
+  },
+  {
+    id: uuid(911),
+    type: "payment_recorded",
+    title: "Payment recorded",
+    body: "PKR 5000.00 was recorded on 2026-12-03.",
+    link: "/deposits",
+    created_at: "2026-12-03T09:00:00Z",
+    read_at: "2026-12-03T10:00:00Z",
+  },
+  {
+    id: uuid(912),
+    type: "extension_request",
+    title: "Extension requested",
+    body: "Sample Member asked to pay a fund by 2027-01-15.",
+    link: "/admin/extensions",
+    created_at: "2026-12-12T09:00:00Z",
+    read_at: null,
+  },
+];
+export const fixtureExtensions: ExtensionRequestView[] = [
+  {
+    id: uuid(920),
+    member_id: members[1].id,
+    member_name: members[1].name,
+    user_id: uuid(502),
+    fund_id: fundIds[2],
+    fund_name: fundDefs[2].name,
+    requested_date: "2027-01-15",
+    reason: "Salary is delayed this month.",
+    status: "pending",
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
+    created_at: "2026-12-12T09:00:00Z",
+    version: 1,
+  },
+];
+const onePage = <T>(items: T[]) => ({
+  items,
+  total: items.length,
+  page: 1,
+  page_size: 25,
+});
 export const fixtureData: WorkspaceData = {
+  notices: onePage(fixtureNotices),
+  notifications: onePage(fixtureNotifications),
+  extensions: onePage(fixtureExtensions),
+  funds: {
+    funds: fixtureFunds,
+    totals: fixtureFundTotals,
+    outside_summary: fixtureFundsOutside,
+  },
+  peopleDues: {
+    funds: fixtureFunds.map((f) => ({ id: f.id, name: f.name })),
+    people: fixtureFundPeople,
+  },
+  dues: fixtureDues,
   summary: {
     currency: "PKR",
     total_deposits: "135000.00",

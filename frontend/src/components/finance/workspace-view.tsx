@@ -16,6 +16,7 @@ import {
   UsersRound,
   Layers,
   History,
+  Coins,
 } from "lucide-react";
 import type {
   Audience,
@@ -53,7 +54,22 @@ import {
 } from "./financial-forms";
 import { AccountPanel } from "./account-panel";
 import { ActivityTimeline } from "./activity-timeline";
+import {
+  CollectionsCard,
+  FundDetailScreen,
+  FundsScreen,
+  MemberDuesSection,
+  MyDuesCard,
+  PeopleDuesScreen,
+} from "./fund-screens";
+import { ManageFundsPanel } from "./fund-admin";
+import { NoticeCards, NoticeSlim } from "./notice-banner";
+import { UpcomingPurchasesCard } from "./upcoming-purchases";
+import { NotificationBell, NotificationsScreen } from "./notifications-ui";
+import { ManageNoticesPanel } from "./notice-admin";
+import { ExtensionsPanel } from "./extension-admin";
 
+const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
   filters: Filters;
   page: number;
@@ -134,6 +150,7 @@ export function WorkspaceView({
     "record-expense",
     "member-detail",
     "group-detail",
+    "fund-detail",
   ].includes(screen);
   const kind = screen.includes("deposit")
     ? "deposit"
@@ -143,17 +160,31 @@ export function WorkspaceView({
   const overview = screen === "overview" || screen === "admin";
   const description = overview
     ? "One shared fund. A clear view of contributions, expenditure and the balance available to the team."
-    : screen === "members" || screen === "manage-members"
-      ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-      : screen === "groups" || screen === "manage-groups"
-        ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-        : screen === "approvals"
-          ? "Review verified applicants and link each approved account to one authorized roster member."
-          : screen === "audit"
-            ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-            : screen === "account"
-              ? "Manage your password and sessions securely."
-              : "Shared financial records, with original attribution and a traceable correction history.";
+    : screen === "funds"
+      ? "Every fund and collection with what is expected, collected, spent and still to collect."
+      : screen === "fund-detail"
+        ? "Who owes this fund, what has been paid and every record that belongs to it."
+        : screen === "people-dues"
+          ? "What each person still owes, fund by fund."
+          : screen === "manage-funds"
+            ? "Create and adjust funds, per-person amounts, due dates and who each one applies to."
+            : screen === "notifications"
+              ? "Notices, payments and extension decisions sent to you."
+              : screen === "manage-notices"
+                ? "Post reminders about payments and purchases, and archive them when they are done."
+                : screen === "extensions"
+                  ? "Review requests for more time to pay a fund."
+                  : screen === "members" || screen === "manage-members"
+                    ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                    : screen === "groups" || screen === "manage-groups"
+                      ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                      : screen === "approvals"
+                        ? "Review verified applicants and link each approved account to one authorized roster member."
+                        : screen === "audit"
+                          ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                          : screen === "account"
+                            ? "Manage your password and sessions securely."
+                            : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -166,6 +197,9 @@ export function WorkspaceView({
   const faces = data.members.slice(0, 4);
   const others = data.summary.member_count - faces.length;
   const mine = data.members.find((m) => m.id === profile.member_id);
+  const fundList = data.funds?.funds ?? [];
+  const fund =
+    screen === "fund-detail" ? fundList.find((f) => f.id === id) : undefined;
   const myDeposits = data.transactions.items
     .filter(
       (t) =>
@@ -373,6 +407,23 @@ export function WorkspaceView({
       href={href}
       onAudience={onAudience}
       onLogout={onLogout}
+      pendingExtensions={
+        data.pendingExtensions ??
+        data.extensions?.items.filter((r) => r.status === "pending").length ??
+        0
+      }
+      bell={
+        <NotificationBell
+          href={href}
+          preview={preview}
+          sample={data.notifications?.items}
+        />
+      }
+      banner={
+        !overview && screen !== "notifications" ? (
+          <NoticeSlim data={data} memberId={profile.member_id} href={href} />
+        ) : undefined
+      }
     >
       <PageHeading
         title={
@@ -380,7 +431,9 @@ export function WorkspaceView({
             ? member?.name || "Member record"
             : screen === "group-detail"
               ? group?.name || "Group record"
-              : screenTitles[screen]
+              : screen === "fund-detail"
+                ? fund?.name || "Fund record"
+                : screenTitles[screen]
         }
         description={description}
         action={
@@ -395,6 +448,7 @@ export function WorkspaceView({
       />
       {overview && (
         <>
+          <NoticeCards data={data} memberId={profile.member_id} />
           {greetingRow}
           {metrics}
           {screen === "admin" && (
@@ -419,6 +473,7 @@ export function WorkspaceView({
                       ReceiptText,
                       "orange",
                     ],
+                    ["/admin/funds", "Manage funds", Coins, "green"],
                     ["/admin/members", "Manage roster", UsersRound, "blue"],
                     ["/admin/groups", "Manage groups", Layers, "grey"],
                     ["/admin/audit", "Inspect audit history", History, "blue"],
@@ -439,6 +494,35 @@ export function WorkspaceView({
                 ))}
               </div>
             </Panel>
+          )}
+          <UpcomingPurchasesCard
+            notices={data.notices?.items ?? []}
+            dues={data.dues}
+            preview={preview}
+            onChanged={onRefresh}
+          />
+          {((profile.member_id && data.dues) || (admin && data.funds)) && (
+            <div
+              className={`mb-7 grid items-start gap-5 ${
+                profile.member_id && data.dues && admin && data.funds
+                  ? "lg:grid-cols-2"
+                  : ""
+              }`}
+            >
+              {profile.member_id && data.dues && (
+                <MyDuesCard
+                  dues={data.dues}
+                  hasFunds={fundList.length > 0}
+                  href={href}
+                  requests={data.myExtensions?.items ?? []}
+                  preview={preview}
+                  onChanged={onRefresh}
+                />
+              )}
+              {admin && data.funds && (
+                <CollectionsCard funds={data.funds} href={href} />
+              )}
+            </div>
           )}
           <div
             className={`mb-7 grid items-start gap-5 ${
@@ -613,6 +697,15 @@ export function WorkspaceView({
                 </p>
               </div>
             </section>
+            {data.funds && (
+              <MemberDuesSection
+                person={data.peopleDues?.people.find(
+                  (p) => p.member_id === member.id,
+                )}
+                funds={data.funds.funds}
+                href={href}
+              />
+            )}
           </>
         ) : (
           <div className="ti-card mb-6">
@@ -740,6 +833,67 @@ export function WorkspaceView({
             />
           </div>
         ))}
+      {screen === "funds" &&
+        (data.funds ? (
+          <FundsScreen
+            funds={data.funds}
+            summary={data.summary}
+            href={href}
+            preview={preview}
+          />
+        ) : null)}
+      {screen === "people-dues" && data.peopleDues && (
+        <PeopleDuesScreen
+          data={data.peopleDues}
+          href={href}
+          preview={preview}
+        />
+      )}
+      {screen === "fund-detail" && (
+        <FundDetailScreen
+          fund={fund}
+          people={data.peopleDues?.people ?? []}
+          href={href}
+          history={history}
+        />
+      )}
+      {admin && screen === "manage-funds" && (
+        <ManageFundsPanel
+          funds={fundList}
+          members={data.members}
+          preview={preview}
+          onSaved={saved}
+        />
+      )}
+      {screen === "notifications" && (
+        <NotificationsScreen
+          href={href}
+          preview={preview}
+          sample={data.notifications?.items}
+        />
+      )}
+      {admin && screen === "manage-notices" && (
+        <ManageNoticesPanel
+          notices={data.notices ?? blankNotices}
+          funds={fundList}
+          groups={data.groups}
+          memberTotal={data.members.length}
+          preview={preview}
+          onSaved={saved}
+        />
+      )}
+      {admin && screen === "extensions" && (
+        <ExtensionsPanel
+          requests={data.extensions ?? blankNotices}
+          funds={fundList}
+          peopleDues={data.peopleDues}
+          avatars={Object.fromEntries(
+            data.members.map((m) => [m.id, m.avatar_url]),
+          )}
+          preview={preview}
+          onSaved={saved}
+        />
+      )}
       {admin &&
         (screen === "record-deposit" || screen === "record-expense") && (
           <div className="mb-7 max-w-3xl">
@@ -747,12 +901,20 @@ export function WorkspaceView({
               kind={screen === "record-deposit" ? "deposit" : "expense"}
               members={data.members}
               groups={data.groups}
+              funds={fundList}
               preview={preview}
               onSaved={onRefresh}
             />
           </div>
         )}
-      {screen !== "group-detail" && history}
+      {screen !== "group-detail" &&
+        screen !== "fund-detail" &&
+        screen !== "funds" &&
+        screen !== "people-dues" &&
+        screen !== "notifications" &&
+        screen !== "manage-notices" &&
+        screen !== "extensions" &&
+        history}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">
           <div className="grid gap-4 px-6 pb-5 sm:grid-cols-2">
@@ -863,6 +1025,7 @@ export function WorkspaceView({
           onClose={() => setCorrection(null)}
           members={data.members}
           groups={data.groups}
+          funds={fundList}
           preview={preview}
           onSaved={saved}
         />

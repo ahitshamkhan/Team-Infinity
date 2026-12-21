@@ -5,6 +5,8 @@ import { Prisma, type Transaction } from "../../generated/prisma/client";
 import { mutate, type Tx } from "../db/mutation";
 import { AppError } from "../errors/app-error";
 import { audit, authority, avatarUrl } from "./identity";
+import { assertFundUsable } from "./funds";
+import { notify } from "./notifications";
 
 export const amountSchema = z
   .string()
@@ -18,6 +20,7 @@ export const depositSchema = z
     member_id: z.uuid(),
     amount: amountSchema,
     payment_date: dateSchema,
+    fund_id: z.uuid().nullable().optional(),
     description,
   })
   .strict();
@@ -27,6 +30,7 @@ export const expenseSchema = z
     amount: amountSchema,
     expense_date: dateSchema,
     category: z.enum(["group", "collective"]),
+    fund_id: z.uuid().nullable().optional(),
     group_id: z.uuid().nullable().optional(),
     associated_member_id: z.uuid().nullable().optional(),
     description,
@@ -73,7 +77,10 @@ export async function assertNonNegativeBalance(tx: Tx) {
   }
 }
 export function transactionView(
-  t: Transaction & { replacedBy?: { id: string } | null },
+  t: Transaction & {
+    replacedBy?: { id: string } | null;
+    fund?: { name: string } | null;
+  },
 ) {
   return {
     id: t.id,
@@ -88,6 +95,8 @@ export function transactionView(
     group_id: t.groupId,
     group_code_snapshot: t.groupCodeSnapshot,
     group_name_snapshot: t.groupNameSnapshot,
+    fund_id: t.fundId,
+    fund_name: t.fund?.name ?? null,
     expense_category: t.expenseCategory,
     recorded_by: t.recordedBy,
     recorded_by_name_snapshot: t.recordedByNameSnapshot,
@@ -238,10 +247,13 @@ async function insertDeposit(
     include: { group: true },
   });
   if (!member) throw AppError.notFound();
+  const fund = await assertFundUsable(tx, input.fund_id, original?.fundId);
   return tx.transaction.create({
+    include: { fund: { select: { name: true } } },
     data: {
       id: randomUUID(),
       kind: "deposit",
+      fundId: fund?.id ?? null,
       amount: new Prisma.Decimal(input.amount),
       businessDate: new Date(`${input.payment_date}T00:00:00Z`),
       description: input.description,
@@ -275,10 +287,13 @@ async function insertExpense(
       })
     : null;
   if (input.associated_member_id && !member) throw AppError.notFound();
+  const fund = await assertFundUsable(tx, input.fund_id, original?.fundId);
   return tx.transaction.create({
+    include: { fund: { select: { name: true } } },
     data: {
       id: randomUUID(),
       kind: "expense",
+      fundId: fund?.id ?? null,
       amount: new Prisma.Decimal(input.amount),
       businessDate: new Date(`${input.expense_date}T00:00:00Z`),
       expenseCategory: input.category,
@@ -357,6 +372,23 @@ export async function financialWrite(
         undefined,
         responseBody,
       );
+      const payer = row.memberId
+        ? await tx.user.findUnique({
+            where: { memberId: row.memberId },
+            select: { id: true, status: true },
+          })
+        : null;
+      if (payer?.status === "approved")
+        await notify(tx, [
+          {
+            userId: payer.id,
+            type: "payment_recorded",
+            title: "Payment recorded",
+            body: `PKR ${row.amount.toFixed(2)} was recorded${row.fund ? ` for ${row.fund.name}` : ""} on ${row.businessDate.toISOString().slice(0, 10)}.`,
+            link: "/deposits",
+            dedupeKey: `payment:${row.id}`,
+          },
+        ]);
     } else if (operation === "expense") {
       const row = await insertExpense(tx, a.user, expenseSchema.parse(input));
       await assertNonNegativeBalance(tx);
@@ -374,6 +406,7 @@ export async function financialWrite(
     } else {
       const original = await tx.transaction.findUnique({
         where: { id: z.uuid().parse(id) },
+        include: { fund: { select: { name: true } } },
       });
       if (!original) throw AppError.notFound();
       if (original.status !== "active")
@@ -386,6 +419,7 @@ export async function financialWrite(
         .parse(input);
       const voided = await tx.transaction.update({
         where: { id: original.id },
+        include: { fund: { select: { name: true } } },
         data: {
           status: "voided",
           voidedBy: a.user.id,

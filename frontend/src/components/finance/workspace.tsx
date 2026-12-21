@@ -7,9 +7,14 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
   AuditView,
+  DuesView,
+  ExtensionRequestView,
+  NoticeView,
+  FundsData,
   GroupView,
   MemberView,
   PageResult,
+  PeopleDuesData,
   RegistrationView,
   Screen,
   SelfView,
@@ -49,8 +54,21 @@ export function transactionQuery(
   if (screen.includes("expense")) params.set("kind", "expense");
   if (screen === "member-detail" && id) params.set("member_id", id);
   if (screen === "group-detail" && id) params.set("group_id", id);
+  if (screen === "fund-detail" && id) params.set("fund_id", id);
   return params;
 }
+/** Screens that never show or pick a fund, so they skip the funds request. */
+const screensWithoutFunds: Screen[] = [
+  "members",
+  "groups",
+  "group-detail",
+  "account",
+  "approvals",
+  "audit",
+  "manage-members",
+  "manage-groups",
+  "notifications",
+];
 const blankPage = <T,>(): PageResult<T> => ({
   items: [],
   total: 0,
@@ -142,6 +160,19 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
     const abort = new AbortController();
     activeRead.current = abort;
     const read = <T,>(route: string) => api<T>(route, { signal: abort.signal });
+    // Optional data never takes the page down. Aborts, expired sessions and the
+    // screen's own main content still fail the whole load.
+    const optional = <T,>(route: string, main = false) =>
+      read<T>(route).catch((e: unknown) => {
+        if (
+          main ||
+          abort.signal.aborted ||
+          (e instanceof Error && e.name === "AbortError") ||
+          (e instanceof ApiError && e.status === 401)
+        )
+          throw e;
+        return undefined;
+      });
     async function load() {
       try {
         const profile = await read<SelfView>("/auth/me");
@@ -189,6 +220,13 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           accounts,
           audits,
           available,
+          funds,
+          peopleDues,
+          dues,
+          notices,
+          myExtensions,
+          extensions,
+          pendingExtensions,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -207,6 +245,42 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           admin && screen === "approvals"
             ? read<WorkspaceData["available"]>("/admin/members/available")
             : Promise.resolve([]),
+          screensWithoutFunds.includes(screen)
+            ? Promise.resolve(undefined)
+            : optional<FundsData>(
+                "/funds",
+                screen === "funds" ||
+                  screen === "fund-detail" ||
+                  screen === "manage-funds",
+              ),
+          // Notice banners need the member's own paid state on every screen.
+          optional<PeopleDuesData>(
+            "/funds/people",
+            screen === "people-dues" || screen === "fund-detail",
+          ),
+          screen === "overview" || screen === "admin"
+            ? optional<DuesView>("/me/dues")
+            : Promise.resolve(undefined),
+          optional<PageResult<NoticeView>>(
+            "/notices?page_size=100",
+            screen === "manage-notices",
+          ),
+          screen === "overview" || screen === "admin"
+            ? optional<PageResult<ExtensionRequestView>>(
+                "/me/extensions?page_size=100",
+              )
+            : Promise.resolve(undefined),
+          admin && screen === "extensions"
+            ? optional<PageResult<ExtensionRequestView>>(
+                "/admin/extensions?page_size=100",
+                true,
+              )
+            : Promise.resolve(undefined),
+          admin
+            ? optional<PageResult<ExtensionRequestView>>(
+                "/admin/extensions?status=pending&page_size=1",
+              ).then((r) => r?.total)
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -230,6 +304,13 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               registrations: accounts,
               audits,
               available,
+              funds,
+              peopleDues,
+              dues,
+              notices,
+              myExtensions,
+              extensions,
+              pendingExtensions,
             },
           });
           setError("");

@@ -20,6 +20,7 @@ model Group {
 
   members      Member[]
   transactions Transaction[]
+  notices      NoticeGroup[]
 
   @@map("groups")
 }
@@ -41,6 +42,8 @@ model Member {
   authorizedAdmin AuthorizedAdmin?
   user            User?
   transactions    Transaction[]
+  fundMemberships FundMember[]
+  extensionRequests ExtensionRequest[]
 
   @@index([groupId])
   @@map("members")
@@ -92,6 +95,11 @@ model User {
   auditEvents          AuditEvent[]
   idempotencyRequests  IdempotencyRequest[]
   avatar               UserAvatar?
+  createdFunds         Fund[]
+  createdNotices       Notice[]
+  notifications        Notification[]
+  extensionRequests    ExtensionRequest[]       @relation("ExtensionRequester")
+  decidedExtensions    ExtensionRequest[]       @relation("ExtensionDecider")
 
   @@index([status, createdAt, id])
   @@map("users")
@@ -168,6 +176,7 @@ model Transaction {
   businessDate           DateTime  @map("business_date") @db.Date
   memberId               String?   @map("member_id") @db.Uuid
   groupId                String?   @map("group_id") @db.Uuid
+  fundId                 String?   @map("fund_id") @db.Uuid
   expenseCategory        String?   @map("expense_category") @db.VarChar(16)
   title                  String?   @db.VarChar(160)
   description            String    @db.VarChar(1000)
@@ -185,6 +194,7 @@ model Transaction {
 
   member   Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
   group    Group?  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  fund     Fund?   @relation(fields: [fundId], references: [id], onDelete: Restrict)
   recorder User    @relation("RecordedTransactions", fields: [recordedBy], references: [id], onDelete: Restrict)
   voider   User?   @relation("VoidedTransactions", fields: [voidedBy], references: [id], onDelete: Restrict)
 
@@ -193,6 +203,7 @@ model Transaction {
 
   @@index([businessDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   @@index([recordedBy])
+  @@index([fundId])
   @@map("transactions")
 }
 
@@ -255,4 +266,143 @@ model UserAvatar {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_avatars")
+}
+
+// ======================================================
+// 12. FUND
+// ======================================================
+
+model Fund {
+  id              String    @id @db.Uuid
+  name            String    @unique @db.VarChar(80)
+  perPersonAmount Decimal?  @map("per_person_amount") @db.Decimal(14, 2)
+  appliesTo       String    @map("applies_to") @db.VarChar(12)
+  inSummary       Boolean   @default(true) @map("in_summary")
+  sortOrder       Int       @default(0) @map("sort_order")
+  dueAt           DateTime? @map("due_at") @db.Timestamptz(6)
+  status          String    @default("open") @db.VarChar(8)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String    @map("created_by") @db.Uuid
+
+  creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  members      FundMember[]
+  transactions Transaction[]
+  notices      Notice[]
+  extensionRequests ExtensionRequest[]
+
+  @@index([sortOrder, name])
+  @@map("funds")
+}
+
+// ======================================================
+// 13. FUND MEMBER
+// ======================================================
+
+model FundMember {
+  fundId   String @map("fund_id") @db.Uuid
+  memberId String @map("member_id") @db.Uuid
+
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([fundId, memberId])
+  @@index([memberId])
+  @@map("fund_members")
+}
+
+// ======================================================
+// 14. NOTICE
+// ======================================================
+
+model Notice {
+  id          String    @id @db.Uuid
+  title       String    @db.VarChar(120)
+  body        String    @db.VarChar(2000)
+  kind        String    @db.VarChar(16)
+  fundId      String?   @map("fund_id") @db.Uuid
+  amount      Decimal?  @db.Decimal(14, 2)
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  purchaseAt  DateTime? @map("purchase_at") @db.Timestamptz(6)
+  items       String?   @db.VarChar(2000)
+  totalCost   Decimal?  @map("total_cost") @db.Decimal(14, 2)
+  perPersonAmount Decimal? @map("per_person_amount") @db.Decimal(14, 2)
+  audience    String    @db.VarChar(16)
+  important   Boolean   @default(true)
+  emailSentAt DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  version     Int       @default(1)
+
+  fund    Fund? @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  creator User  @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  groups  NoticeGroup[]
+
+  @@index([archivedAt, dueAt])
+  @@index([archivedAt, purchaseAt])
+  @@index([fundId])
+  @@map("notices")
+}
+
+model NoticeGroup {
+  noticeId String @map("notice_id") @db.Uuid
+  groupId  String @map("group_id") @db.Uuid
+
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@id([noticeId, groupId])
+  @@index([groupId])
+  @@map("notice_groups")
+}
+
+// ======================================================
+// 15. NOTIFICATION
+// ======================================================
+
+model Notification {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  type       String    @db.VarChar(24)
+  title      String    @db.VarChar(160)
+  body       String    @db.VarChar(500)
+  link       String?   @db.VarChar(200)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  dedupeKey  String?   @unique @map("dedupe_key") @db.VarChar(120)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+// ======================================================
+// 16. EXTENSION REQUEST
+// ======================================================
+
+model ExtensionRequest {
+  id            String    @id @db.Uuid
+  memberId      String    @map("member_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  fundId        String    @map("fund_id") @db.Uuid
+  requestedDate DateTime  @map("requested_date") @db.Date
+  reason        String    @db.VarChar(500)
+  status        String    @db.VarChar(10)
+  decidedBy     String?   @map("decided_by") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote  String?   @map("decision_note") @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  version       Int       @default(1)
+
+  member  Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  user    User   @relation("ExtensionRequester", fields: [userId], references: [id], onDelete: Restrict)
+  fund    Fund   @relation(fields: [fundId], references: [id], onDelete: Restrict)
+  decider User?  @relation("ExtensionDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([memberId, fundId])
+  @@index([userId])
+  @@map("extension_requests")
 }

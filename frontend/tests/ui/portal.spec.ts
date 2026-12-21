@@ -25,6 +25,9 @@ test.describe("Development presentation", () => {
       `members/${fixtureData.members[0].id}`,
       "groups",
       `groups/${fixtureData.groups[0].id}`,
+      "funds",
+      `funds/${fixtureData.funds!.funds[0].id}`,
+      "funds/people",
       "ledger",
       "deposits",
       "expenses",
@@ -33,9 +36,13 @@ test.describe("Development presentation", () => {
       "admin/approvals",
       "admin/members",
       "admin/groups",
+      "admin/funds",
       "admin/deposits",
       "admin/expenses",
       "admin/audit",
+      "notifications",
+      "admin/notices",
+      "admin/extensions",
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
