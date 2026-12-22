@@ -102,6 +102,9 @@ export const RATE_LIMITS = {
   noticeWrite: {
     account: { prefix: "notice:acct", maxCount: 20, windowSeconds: 3600 },
   },
+  memberRemove: {
+    account: { prefix: "mrem:acct", maxCount: 30, windowSeconds: 3600 },
+  },
   extensionWrite: {
     account: { prefix: "ext:acct", maxCount: 10, windowSeconds: 3600 },
   },

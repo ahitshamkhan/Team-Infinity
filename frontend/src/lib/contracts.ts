@@ -26,6 +26,9 @@ export interface MemberView {
   contribution: string;
   avatar_url: string | null;
   version: number;
+  /** Admin views only. */
+  has_account?: boolean;
+  is_admin?: boolean;
 }
 export interface TransactionView {
   id: string;

@@ -536,6 +536,98 @@ export async function reviewUser(
   });
 }
 
+export function maskEmail(email: string) {
+  const at = email.lastIndexOf("@");
+  return at < 1 ? "***" : `${email[0]}***${email.slice(at)}`;
+}
+
+/** Removes a member's account access; deletes the roster member only if it has no history. */
+export async function removeMember(
+  sessionId: string,
+  id: string,
+  input: { expected_version: number; reason: string },
+  requestId: string,
+) {
+  const pre = await authority(getPrisma(), sessionId, "admin");
+  const limit = await checkRateLimit(
+    RATE_LIMITS.memberRemove.account,
+    pre.user.id,
+  );
+  if (!limit.allowed) throw AppError.rateLimited(limit.retryAfterSeconds);
+  return mutate(async (tx) => {
+    const a = await authority(tx, sessionId, "admin");
+    const member = await tx.member.findUnique({
+      where: { id },
+      include: { group: true, user: true, authorizedAdmin: true },
+    });
+    if (!member) throw AppError.notFound();
+    if (member.authorizedAdmin)
+      throw AppError.forbidden(
+        "Administrator members can only be changed by an operator.",
+        "ADMIN_OPERATOR_ONLY",
+      );
+    if (member.version !== input.expected_version)
+      throw AppError.conflict(
+        "STALE_VERSION",
+        "Member changed. Please reload.",
+      );
+    const user = member.user;
+    const maskedEmail = user ? maskEmail(user.emailNormalized) : undefined;
+    if (user) {
+      const now = new Date();
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.otpChallenge.updateMany({
+        where: { userId: user.id, consumedAt: null, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.userAvatar.deleteMany({ where: { userId: user.id } });
+      await tx.notification.deleteMany({ where: { userId: user.id } });
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          status: "rejected",
+          statusBeforeSuspension: null,
+          memberId: null,
+          emailNormalized: `removed+${user.id}@removed.invalid`,
+          reviewReason: input.reason,
+          reviewedBy: a.user.id,
+          reviewedAt: now,
+          version: { increment: 1 },
+        },
+      });
+    }
+    const [transactions, funds, extensions] = await Promise.all([
+      tx.transaction.count({ where: { memberId: id } }),
+      tx.fundMember.count({ where: { memberId: id } }),
+      tx.extensionRequest.count({ where: { memberId: id } }),
+    ]);
+    const memberDeleted = !transactions && !funds && !extensions;
+    if (memberDeleted) await tx.member.delete({ where: { id } });
+    await audit(
+      tx,
+      a.user,
+      "member.remove",
+      "member",
+      id,
+      requestId,
+      {
+        name: member.name,
+        group: member.group.name,
+        group_id: member.groupId,
+        ...(user && maskedEmail
+          ? { user_id: user.id, email: maskedEmail }
+          : {}),
+      },
+      memberDeleted ? { deleted: true } : { account_removed: true },
+      input.reason,
+    );
+    return { member_deleted: memberDeleted, account_removed: !!user };
+  });
+}
+
 const MAGIC_VALIDATORS: Record<AvatarMime, (buf: Buffer) => boolean> = {
   "image/jpeg": (buf) =>
     buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff,

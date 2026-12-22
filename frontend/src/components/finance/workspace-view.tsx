@@ -125,8 +125,8 @@ export function WorkspaceView({
   const [correction, setCorrection] = useState<TransactionView | null>(null);
   const [action, setAction] = useState<AdminAction | null>(null);
   const [notice, setNotice] = useState("");
-  const saved = () => {
-    setNotice("Changes saved.");
+  const saved = (message?: string) => {
+    setNotice(message ?? "Changes saved.");
     onRefresh();
   };
   const admin = audience === "admin";
@@ -407,6 +407,7 @@ export function WorkspaceView({
       href={href}
       onAudience={onAudience}
       onLogout={onLogout}
+      myGroupId={mine?.current_group.id}
       pendingExtensions={
         data.pendingExtensions ??
         data.extensions?.items.filter((r) => r.status === "pending").length ??
@@ -641,6 +642,12 @@ export function WorkspaceView({
                 ? (m) => setAction({ kind: "member", record: m })
                 : undefined
             }
+            onRemove={
+              admin && screen === "manage-members"
+                ? (m) => setAction({ kind: "remove", record: m })
+                : undefined
+            }
+            showAccount={admin}
           />
           {screen === "manage-members" && (
             <div className="border-t border-[#eff2f0] px-6 py-5 text-sm text-muted-foreground">

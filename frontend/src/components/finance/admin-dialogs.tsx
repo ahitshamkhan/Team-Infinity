@@ -7,6 +7,7 @@ import {
   Pencil,
   RotateCcw,
   UserCheck,
+  UserMinus,
   UserX,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -25,7 +26,7 @@ export type AdminAction =
       kind: "approve" | "reject" | "suspend" | "restore";
       record: RegistrationView;
     }
-  | { kind: "member"; record: MemberView }
+  | { kind: "member" | "remove"; record: MemberView }
   | { kind: "group"; record: GroupView };
 export function AdminActionDialog({
   action,
@@ -38,7 +39,7 @@ export function AdminActionDialog({
   data: WorkspaceData;
   preview: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (message?: string) => void;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,7 @@ export function AdminActionDialog({
     suspend: "Suspend account",
     restore: "Restore account",
     member: "Edit member",
+    remove: "Remove member",
     group: "Edit group",
   };
   const badges = {
@@ -58,6 +60,7 @@ export function AdminActionDialog({
     suspend: { icon: Ban, tone: "red" },
     restore: { icon: RotateCcw, tone: "green" },
     member: { icon: Pencil, tone: "blue" },
+    remove: { icon: UserMinus, tone: "red" },
     group: { icon: Pencil, tone: "blue" },
   } satisfies Record<AdminAction["kind"], { icon: unknown; tone: Tone }>;
   const badge = badges[action.kind];
@@ -92,6 +95,9 @@ export function AdminActionDialog({
       path = `/admin/members/${action.record.id}`;
       method = "PATCH";
       body = { ...body, name: value("name"), group_id: value("group_id") };
+    } else if (action.kind === "remove") {
+      path = `/admin/members/${action.record.id}/remove`;
+      body = { ...body, reason: value("reason") };
     } else if (action.kind === "group") {
       path = `/admin/groups/${action.record.id}`;
       method = "PATCH";
@@ -112,7 +118,11 @@ export function AdminActionDialog({
     }
     try {
       await api(path, { method, body: JSON.stringify(body) });
-      onSaved();
+      onSaved(
+        action.kind === "remove"
+          ? "Removed. They can request an account again."
+          : undefined,
+      );
       onClose();
     } catch (err) {
       setError((err as Error).message);
@@ -124,8 +134,12 @@ export function AdminActionDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={titles[action.kind]}
-      description={action.record.name}
+      title={
+        action.kind === "remove"
+          ? `Remove ${action.record.name}?`
+          : titles[action.kind]
+      }
+      description={action.kind === "remove" ? undefined : action.record.name}
     >
       <form onSubmit={submit} className="grid gap-5">
         <IconBadge icon={badge.icon} tone={badge.tone} />
@@ -182,6 +196,22 @@ export function AdminActionDialog({
                 </p>
               </>
             )}
+          </>
+        ) : action.kind === "remove" ? (
+          <>
+            <p className="text-sm leading-6 text-muted-foreground">
+              They will be signed out and must request an account again. Past
+              payments stay in the ledger.
+            </p>
+            <Field label="Reason" id="remove-reason">
+              <Textarea
+                id="remove-reason"
+                name="reason"
+                minLength={5}
+                maxLength={500}
+                required
+              />
+            </Field>
           </>
         ) : action.kind === "member" || action.kind === "group" ? (
           <>
@@ -245,7 +275,12 @@ export function AdminActionDialog({
             <span className="min-w-0 break-words">{error}</span>
           </p>
         )}
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          {action.kind === "remove" && (
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          )}
           <Button
             type="submit"
             variant={badge.tone === "red" ? "destructive" : "default"}
