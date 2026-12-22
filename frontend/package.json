@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "mail:test": "tsx scripts/mail-test.ts",
     "test": "vitest run",
     "test:integration-ui": "tsx tests/e2e/run.ts --production",
     "test:ui": "playwright test",
