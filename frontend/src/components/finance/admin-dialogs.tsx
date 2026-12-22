@@ -20,7 +20,6 @@ import type {
   RegistrationView,
 } from "@/lib/contracts";
 import { Field, IconBadge, type Tone } from "./primitives";
-import { MemberSelect } from "./financial-forms";
 export type AdminAction =
   | {
       kind: "approve" | "reject" | "suspend" | "restore";
@@ -43,6 +42,8 @@ export function AdminActionDialog({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // "new" creates a roster member from the applicant; otherwise an existing member id.
+  const [linkTo, setLinkTo] = useState(data.available.length ? "" : "new");
   const titles = {
     approve: "Approve registration",
     reject: "Reject registration",
@@ -63,13 +64,25 @@ export function AdminActionDialog({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    const f = new FormData(e.currentTarget);
+    const value = (k: string) => String(f.get(k) || "").trim();
     if (preview) {
-      setError("Preview only. No account or roster record was changed.");
+      const group = data.groups.find((g) => g.id === value("group_id"));
+      const member = data.available.find((m) => m.id === linkTo);
+      const simulated =
+        action.kind !== "approve"
+          ? ""
+          : linkTo === "new" && group
+            ? ` A new member "${action.record.name}" would be created in ${group.code} · ${group.name}.`
+            : member
+              ? ` The applicant would be linked to ${member.name}.`
+              : "";
+      setError(
+        `Preview only.${simulated} No account or roster record was changed.`,
+      );
       return;
     }
     setBusy(true);
-    const f = new FormData(e.currentTarget);
-    const value = (k: string) => String(f.get(k) || "").trim();
     let path = "";
     let body: Record<string, unknown> = {
       expected_version: action.record.version,
@@ -91,7 +104,9 @@ export function AdminActionDialog({
       body = {
         ...body,
         ...(action.kind === "approve"
-          ? { member_id: value("member_id") }
+          ? linkTo === "new"
+            ? { group_id: value("group_id") }
+            : { member_id: linkTo }
           : { reason: value("reason") }),
       };
     }
@@ -117,12 +132,56 @@ export function AdminActionDialog({
         {action.kind === "approve" ? (
           <>
             <p className="text-sm leading-6 text-muted-foreground">
-              Link this verified applicant to one available roster member. This
-              grants member access only, never administrator privileges.
+              Link this verified applicant to an available roster member, or
+              create a new member for them. This grants member access only,
+              never administrator privileges.
             </p>
             <Field label="Roster member" id="approval-member">
-              <MemberSelect id="approval-member" members={data.available} />
+              <Select
+                id="approval-member"
+                name="member_id"
+                required
+                value={linkTo}
+                onChange={(e) => setLinkTo(e.target.value)}
+              >
+                {data.available.length > 0 && (
+                  <option value="" disabled hidden>
+                    Select a member
+                  </option>
+                )}
+                <option value="new">Create new member</option>
+                {data.available.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </Select>
             </Field>
+            {linkTo === "new" && (
+              <>
+                <Field label="Technical group" id="approval-group">
+                  <Select
+                    id="approval-group"
+                    name="group_id"
+                    required
+                    defaultValue=""
+                  >
+                    <option value="">Select a group</option>
+                    {data.groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.code} · {g.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <p className="text-sm text-muted-foreground">
+                  Member name:{" "}
+                  <span className="font-bold text-foreground">
+                    {action.record.name}
+                  </span>
+                </p>
+              </>
+            )}
           </>
         ) : action.kind === "member" || action.kind === "group" ? (
           <>

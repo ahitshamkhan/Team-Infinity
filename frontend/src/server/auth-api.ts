@@ -23,6 +23,18 @@ import { challengeResult, resendChallenge } from "./services/otp";
 import { flowCookie } from "./auth/cookies";
 import { mutate } from "./db/mutation";
 
+/** Approve links an existing roster member or creates one in a group: exactly one. */
+export const approveSchema = z
+  .object({
+    member_id: uuid.optional(),
+    group_id: uuid.optional(),
+    expected_version: versionSchema,
+  })
+  .strict()
+  .refine(
+    (v) => (v.member_id === undefined) !== (v.group_id === undefined),
+    "Provide exactly one of member_id or group_id.",
+  );
 function challenge(flow: string) {
   const response = json(challengeResult, 202);
   response.cookies.set(flowCookie(flow));
@@ -222,12 +234,7 @@ export async function authApi(c: Context, path: string) {
         .parse(match[3]);
       const input =
         action === "approve"
-          ? await body(
-              c,
-              z
-                .object({ member_id: uuid, expected_version: versionSchema })
-                .strict(),
-            )
+          ? await body(c, approveSchema)
           : await body(
               c,
               z

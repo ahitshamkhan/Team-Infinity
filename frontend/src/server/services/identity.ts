@@ -185,12 +185,19 @@ export async function register(
   const passwordHash = await hashPassword(input.password);
   const user = await mutate(async (tx) => {
     if (
-      (await tx.user.findUnique({ where: { emailNormalized: input.email } })) ||
-      (await tx.authorizedAdmin.findUnique({
+      await tx.authorizedAdmin.findUnique({
         where: { emailNormalized: input.email },
-      }))
+      })
     )
-      return null;
+      throw AppError.conflict(
+        "EMAIL_RESERVED",
+        "This email belongs to an administrator. Please sign in instead.",
+      );
+    if (await tx.user.findUnique({ where: { emailNormalized: input.email } }))
+      throw AppError.conflict(
+        "EMAIL_TAKEN",
+        "An account with this email already exists. Sign in or use Forgot password.",
+      );
     return tx.user.create({
       data: {
         id: randomUUID(),
@@ -201,7 +208,7 @@ export async function register(
       },
     });
   });
-  return startChallenge(user?.id ?? null, input.email, "registration", ip);
+  return startChallenge(user.id, input.email, "registration", ip);
 }
 let dummyHash: Promise<string> | undefined;
 export async function login(
@@ -402,7 +409,12 @@ export async function reviewUser(
   sessionId: string,
   id: string,
   action: "approve" | "reject" | "suspend" | "restore",
-  input: { expected_version: number; member_id?: string; reason?: string },
+  input: {
+    expected_version: number;
+    member_id?: string;
+    group_id?: string;
+    reason?: string;
+  },
   requestId: string,
 ) {
   return mutate(async (tx) => {
@@ -422,16 +434,47 @@ export async function reviewUser(
           "Only verified pending applications can be reviewed.",
         );
       if (action === "approve") {
-        const member = await tx.member.findUnique({
-          where: { id: input.member_id },
-          include: { user: true, authorizedAdmin: true },
-        });
-        if (!member || member.user || member.authorizedAdmin)
-          throw AppError.conflict(
-            "MEMBER_UNAVAILABLE",
-            "Member cannot be linked.",
+        if (!input.member_id === !input.group_id)
+          throw AppError.validation({
+            _root: ["Provide exactly one of member_id or group_id."],
+          });
+        if (input.group_id) {
+          const group = await tx.group.findUnique({
+            where: { id: input.group_id },
+          });
+          if (!group) throw AppError.notFound("Technical group not found.");
+          const memberId = randomUUID();
+          const member = await tx.member.create({
+            data: {
+              id: memberId,
+              rosterKey: `app-${memberId}`,
+              name: u.name.trim().slice(0, 140),
+              groupId: group.id,
+            },
+          });
+          await audit(
+            tx,
+            a.user,
+            "member.create",
+            "member",
+            member.id,
+            requestId,
+            undefined,
+            { id: member.id, name: member.name, group_id: member.groupId },
           );
-        data.memberId = member.id;
+          data.memberId = member.id;
+        } else {
+          const member = await tx.member.findUnique({
+            where: { id: input.member_id },
+            include: { user: true, authorizedAdmin: true },
+          });
+          if (!member || member.user || member.authorizedAdmin)
+            throw AppError.conflict(
+              "MEMBER_UNAVAILABLE",
+              "Member cannot be linked.",
+            );
+          data.memberId = member.id;
+        }
       }
       data.status = action === "approve" ? "approved" : "rejected";
       data.reviewedBy = a.user.id;
