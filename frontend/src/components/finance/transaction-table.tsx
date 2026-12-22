@@ -51,7 +51,7 @@ export function TransactionTable({
             {rows.map((row) => (
               <tr
                 key={row.id}
-                className="border-t border-[#eff2f0] transition-colors hover:bg-[#f7faf8]"
+                className="border-t border-line transition-colors hover:bg-row-hover"
               >
                 <td className="min-w-60 px-[22px] py-3.5">
                   <div className="flex items-center gap-3">

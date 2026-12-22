@@ -359,7 +359,7 @@ export function Pagination({
   onChange: (page: number) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eff2f0] px-6 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
       <p className="text-sm font-semibold text-muted-foreground">
         {total === 0
           ? "0 entries"

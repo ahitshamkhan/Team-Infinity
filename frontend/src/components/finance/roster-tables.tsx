@@ -63,7 +63,7 @@ export function MemberTable({
         {members.map((m) => (
           <tr
             key={m.id}
-            className={`${row} relative gap-y-1 border-t border-[#eff2f0] py-3 transition-colors hover:bg-[#f7faf8]`}
+            className={`${row} relative gap-y-1 border-t border-line py-3 transition-colors hover:bg-row-hover`}
           >
             <td className="min-w-0">
               {/* The stretched pseudo element makes the whole row clickable. */}
@@ -110,7 +110,7 @@ export function MemberTable({
               ) : (
                 <Link
                   aria-label={`View ${m.name}`}
-                  className="relative z-10 inline-flex size-11 items-center justify-center rounded-full text-faint hover:bg-[#eef3f0] hover:text-foreground"
+                  className="relative z-10 inline-flex size-11 items-center justify-center rounded-full text-faint hover:bg-hover hover:text-foreground"
                   href={href(`/members/${m.id}`)}
                 >
                   <ChevronRight aria-hidden className="size-[18px]" />

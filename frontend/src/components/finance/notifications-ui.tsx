@@ -176,13 +176,13 @@ export function NotificationBell({
     >
       <Popover.Trigger
         aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
-        className="relative flex size-[46px] shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-card outline-none hover:bg-[#eef3f0] focus-visible:ring-4 focus-visible:ring-ring/30"
+        className="relative flex size-[46px] shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-card outline-none hover:bg-hover focus-visible:ring-4 focus-visible:ring-ring/30"
       >
         <Bell aria-hidden className="size-5" />
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e5484d] px-1 text-[11px] font-extrabold text-white tabular-nums"
+            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger-solid px-1 text-[11px] font-extrabold text-on-danger tabular-nums"
           >
             {count > 9 ? "9+" : count}
           </span>
@@ -198,7 +198,7 @@ export function NotificationBell({
         >
           <Popover.Popup
             aria-label="Notifications"
-            className="w-[min(380px,calc(100vw-24px))] rounded-[24px] bg-card p-3 shadow-[0_30px_80px_rgba(16,24,20,0.22)] outline-none"
+            className="w-[min(380px,calc(100vw-24px))] rounded-[24px] bg-card p-3 shadow-dialog outline-none"
           >
             <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-2">
               <h2 className="text-base font-extrabold">Notifications</h2>
@@ -316,7 +316,7 @@ export function NotificationsScreen({
             setTab(t);
             setPage(1);
           }}
-          className={`min-h-11 rounded-full px-5 text-sm font-bold ${tab === t ? "bg-primary text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}
+          className={`min-h-11 rounded-full px-5 text-sm font-bold ${tab === t ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}
         >
           {t === "all" ? "All" : "Unread"}
         </button>

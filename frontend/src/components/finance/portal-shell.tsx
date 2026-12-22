@@ -17,6 +17,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  Palette,
   ShieldCheck,
   Users,
   UsersRound,
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { Audience, SelfView } from "@/lib/contracts";
 import { LogoMark } from "./logo-mark";
+import { ThemeDialog } from "./theme-picker";
 import { Avatar } from "./primitives";
 
 export function Brand({ tone = "dark" }: { tone?: "dark" | "light" }) {
@@ -34,7 +36,7 @@ export function Brand({ tone = "dark" }: { tone?: "dark" | "light" }) {
     <span className="flex items-center gap-3">
       <LogoMark size={42} />
       <span
-        className={`text-[19px] font-extrabold tracking-[-0.01em] ${tone === "light" ? "text-white" : "text-foreground"}`}
+        className={`text-[19px] font-extrabold tracking-[-0.01em] ${tone === "light" ? "text-primary-foreground" : "text-foreground"}`}
       >
         Team Infinity
       </span>
@@ -100,6 +102,7 @@ export function PortalShell({
   onLogout: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const isAdmin = audience === "admin";
   const role = isAdmin ? "Administrator" : "Member";
   const myGroupRoute = myGroupId ? `/groups/${myGroupId}` : undefined;
@@ -130,14 +133,14 @@ export function PortalShell({
         href={href(route)}
         onClick={() => setMobile(false)}
         aria-current={active ? "page" : undefined}
-        className={`flex min-h-12 items-center gap-3.5 rounded-full px-4 text-[15px] font-bold transition-colors ${active ? "bg-primary text-white shadow-[0_8px_20px_rgba(12,127,69,0.22)]" : "text-muted-foreground hover:bg-[#f1f5f3] hover:text-foreground"}`}
+        className={`flex min-h-12 items-center gap-3.5 rounded-full px-4 text-[15px] font-bold transition-colors ${active ? "bg-primary text-primary-foreground shadow-active" : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"}`}
       >
         <Icon aria-hidden className="size-5" strokeWidth={2} />
         <span className="min-w-0 flex-1">{label}</span>
         {route === "/admin/extensions" && pendingExtensions > 0 && (
           <span
             aria-label={`${pendingExtensions} pending`}
-            className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${active ? "bg-white text-primary" : "bg-[#e5484d] text-white"}`}
+            className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${active ? "bg-primary-foreground text-primary" : "bg-danger-solid text-on-danger"}`}
           >
             {pendingExtensions}
           </span>
@@ -177,7 +180,7 @@ export function PortalShell({
           type="button"
           aria-pressed={viewSwitch.value === v}
           onClick={() => viewSwitch.onChange(v)}
-          className={`min-h-10 rounded-full px-2 text-xs font-bold ${viewSwitch.value === v ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+          className={`min-h-10 rounded-full px-2 text-xs font-bold ${viewSwitch.value === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
         >
           {v === "admin" ? "View as admin" : "View as member"}
         </button>
@@ -201,12 +204,23 @@ export function PortalShell({
           size="icon-sm"
           onClick={onLogout}
           aria-label={preview ? "Exit preview" : "Sign out"}
-          className="text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
+          className="text-muted-foreground hover:bg-hover-strong hover:text-foreground"
         >
           <LogOut aria-hidden className="size-[18px]" />
         </Button>
       )}
     </div>
+  );
+  const themeButton = (open: () => void) => (
+    <Button
+      type="button"
+      variant="outline"
+      className="mt-3 w-full"
+      onClick={open}
+    >
+      <Palette aria-hidden data-icon="inline-start" />
+      Theme
+    </Button>
   );
   const bottom = [
     { route: "/overview", label: "Overview", icon: Home },
@@ -222,7 +236,7 @@ export function PortalShell({
       >
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col bg-card px-5 pt-7 pb-6 shadow-[1px_0_0_#edf0ee] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col bg-card px-5 pt-7 pb-6 shadow-[1px_0_0_var(--line-soft)] lg:flex">
         <Link
           href={href("/overview")}
           className="mb-7 px-2"
@@ -236,6 +250,7 @@ export function PortalShell({
         <div className="pt-5">
           {switchControl}
           {renderUserCard(false)}
+          {themeButton(() => setThemeOpen(true))}
         </div>
       </aside>
       <div className="min-w-0 lg:pl-[264px]">
@@ -294,7 +309,7 @@ export function PortalShell({
               Preview audience
               <select
                 aria-label="Preview audience"
-                className="min-h-11 rounded-full border-[1.5px] border-[#e8d8a8] bg-card px-4 text-foreground"
+                className="min-h-11 rounded-full border-[1.5px] border-amber-line bg-card px-4 text-foreground"
                 value={audience}
                 onChange={(e) => onAudience?.(e.target.value as Audience)}
               >
@@ -316,27 +331,27 @@ export function PortalShell({
         <Link
           href={href("/admin/expenses")}
           aria-label="Add expense"
-          className="fixed right-10 bottom-9 z-30 hidden h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-white shadow-[0_10px_28px_rgba(12,127,69,0.35)] hover:bg-primary-hover lg:inline-flex"
+          className="fixed right-10 bottom-9 z-30 hidden h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-primary-foreground shadow-fab hover:bg-primary-hover lg:inline-flex"
         >
           <span className="pl-2">Add</span>
-          <span className="flex size-9 items-center justify-center rounded-full bg-white text-primary">
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary-foreground text-primary">
             <Plus aria-hidden className="size-5" strokeWidth={2.6} />
           </span>
         </Link>
       )}
       <nav
         aria-label="Quick navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-[84px] items-center justify-between rounded-t-[28px] bg-card px-5 pb-3 shadow-[0_-8px_30px_rgba(16,24,20,0.08)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[84px] items-center justify-between rounded-t-[28px] bg-card px-5 pb-3 shadow-nav lg:hidden"
       >
         {bottom.slice(0, 2).map((b) => renderBottom(b))}
         {isAdmin ? (
           <Link
             href={href("/admin/expenses")}
             aria-label="Add expense"
-            className="-mt-1.5 inline-flex h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-white shadow-[0_10px_28px_rgba(12,127,69,0.35)]"
+            className="-mt-1.5 inline-flex h-[52px] items-center gap-3 rounded-full bg-primary pr-2 pl-5 text-[15px] font-extrabold text-primary-foreground shadow-fab"
           >
             Add
-            <span className="flex size-9 items-center justify-center rounded-full bg-white text-primary">
+            <span className="flex size-9 items-center justify-center rounded-full bg-primary-foreground text-primary">
               <Plus aria-hidden className="size-5" strokeWidth={2.6} />
             </span>
           </Link>
@@ -345,6 +360,7 @@ export function PortalShell({
         )}
         {bottom.slice(2).map((b) => renderBottom(b))}
       </nav>
+      <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
       <Dialog open={mobile} onOpenChange={setMobile} title="Navigation">
         <div className="grid gap-5">
           <div>{nav}</div>
@@ -352,6 +368,10 @@ export function PortalShell({
             {switchControl}
             {renderUserCard(true)}
           </div>
+          {themeButton(() => {
+            setMobile(false);
+            setThemeOpen(true);
+          })}
           <Button
             type="button"
             variant="outline"

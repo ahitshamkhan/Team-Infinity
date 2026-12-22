@@ -66,7 +66,7 @@ export function UpcomingItem({
     : null;
   const each = n.per_person_amount ?? n.amount;
   return (
-    <li className="flex min-w-0 gap-4 border-t border-[#eff2f0] py-5 first:border-t-0 first:pt-0 last:pb-0">
+    <li className="flex min-w-0 gap-4 border-t border-line py-5 first:border-t-0 first:pt-0 last:pb-0">
       <IconBadge icon={Icon} tone={tone} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">

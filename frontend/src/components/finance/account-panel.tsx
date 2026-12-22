@@ -1,7 +1,13 @@
 "use client";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert, Loader2, LockKeyhole, LogOut } from "lucide-react";
+import {
+  CircleAlert,
+  Loader2,
+  LockKeyhole,
+  LogOut,
+  Palette,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-rules";
 import type { SelfView } from "@/lib/contracts";
@@ -9,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Avatar, Badge, Field, IconBadge, Panel } from "./primitives";
+import { useTheme } from "./theme-provider";
+import { ThemeDialog } from "./theme-picker";
+import { themeName } from "@/lib/theme";
 
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_INPUT_BYTES = 5 * 1024 * 1024;
@@ -148,6 +157,8 @@ export function AccountPanel({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { saved: savedTheme } = useTheme();
+  const [themeOpen, setThemeOpen] = useState(false);
   const hasPhoto = Boolean(profile.avatar_url);
   const photoBusy = uploading || removing;
 
@@ -383,6 +394,23 @@ export function AccountPanel({
           </div>
         )}
         <section className="ti-card flex flex-wrap items-center gap-4 p-6">
+          <IconBadge icon={Palette} tone="blue" />
+          <div className="min-w-0 flex-[1_1_220px]">
+            <h2 className="text-[17px] font-extrabold">Theme</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Current theme: {themeName(savedTheme)}.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setThemeOpen(true)}
+          >
+            <Palette aria-hidden />
+            Change theme
+          </Button>
+        </section>
+        <section className="ti-card flex flex-wrap items-center gap-4 p-6">
           <IconBadge icon={LogOut} tone="red" />
           <div className="min-w-0 flex-[1_1_220px]">
             <h2 className="text-[17px] font-extrabold">Session security</h2>
@@ -412,6 +440,7 @@ export function AccountPanel({
           </div>
         </section>
       </div>
+      <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
       <Dialog
         open={confirmRemove}
         onOpenChange={(open) => !removing && setConfirmRemove(open)}

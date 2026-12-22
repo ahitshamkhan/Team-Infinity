@@ -486,7 +486,7 @@ export function WorkspaceView({
                   <Link
                     key={route}
                     href={href(route)}
-                    className="ti-card ti-card-hover flex min-w-0 items-center gap-4 border border-[#eff2f0] p-5 text-[15px] font-bold text-foreground"
+                    className="ti-card ti-card-hover flex min-w-0 items-center gap-4 border border-line p-5 text-[15px] font-bold text-foreground"
                   >
                     <IconBadge icon={icon} tone={tone} />
                     <span className="min-w-0 flex-1 break-words">{label}</span>
@@ -653,7 +653,7 @@ export function WorkspaceView({
             showAccount={admin}
           />
           {screen === "manage-members" && (
-            <div className="border-t border-[#eff2f0] px-6 py-5 text-sm text-muted-foreground">
+            <div className="border-t border-line px-6 py-5 text-sm text-muted-foreground">
               Account suspension and restoration are available in{" "}
               <Link
                 className="font-medium text-primary underline"
@@ -806,7 +806,7 @@ export function WorkspaceView({
                       <li key={m.id}>
                         <Link
                           href={href(`/members/${m.id}`)}
-                          className="flex min-h-11 flex-wrap items-center gap-3 rounded-2xl p-2.5 hover:bg-[#f7faf8]"
+                          className="flex min-h-11 flex-wrap items-center gap-3 rounded-2xl p-2.5 hover:bg-row-hover"
                         >
                           <Avatar name={m.name} size={42} src={m.avatar_url} />
                           <span className="min-w-0 flex-1 text-[15px] font-bold break-words">

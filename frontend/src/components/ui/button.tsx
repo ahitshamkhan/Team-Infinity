@@ -12,13 +12,13 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-green hover:bg-primary-hover",
         outline:
-          "border-[1.5px] border-[#dde3e0] bg-card text-foreground hover:bg-[#eef3f0] aria-expanded:bg-[#eef3f0]",
+          "border-[1.5px] border-line-strong bg-card text-foreground hover:bg-hover aria-expanded:bg-hover",
         secondary:
-          "bg-soft-green text-brand-ink hover:bg-[#d3efdf] aria-expanded:bg-[#d3efdf]",
+          "bg-soft-green text-brand-ink hover:bg-soft-green-hover aria-expanded:bg-soft-green-hover",
         ghost:
-          "text-muted-foreground hover:bg-[#eef3f0] hover:text-foreground aria-expanded:bg-[#eef3f0]",
+          "text-muted-foreground hover:bg-hover hover:text-foreground aria-expanded:bg-hover",
         destructive:
-          "bg-destructive text-white hover:bg-[#a51f25] focus-visible:ring-destructive/30",
+          "bg-destructive text-destructive-foreground hover:bg-destructive-hover focus-visible:ring-destructive/30",
         link: "rounded-md text-primary underline-offset-4 hover:underline",
       },
       size: {
