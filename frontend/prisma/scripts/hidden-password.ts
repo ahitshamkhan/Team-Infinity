@@ -1,5 +1,6 @@
 import { emitKeypressEvents } from "node:readline";
 import type { WriteStream } from "node:tty";
+import { PASSWORD_MAX, PASSWORD_MIN } from "../../src/lib/password-rules";
 
 /** No echo, masks, command arguments, environment input or redirected streams. */
 export function readHiddenPassword(
@@ -51,9 +52,11 @@ export function readHiddenPassword(
         return;
       }
       if (text && !key.ctrl && !key.meta && !/[\x00-\x1f\x7f]/.test(text)) {
-        if (value.length + text.length > 128)
+        if (value.length + text.length > PASSWORD_MAX)
           return finish(
-            new Error("Password must be between 12 and 128 characters"),
+            new Error(
+              `Password must be between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters`,
+            ),
           );
         value += text;
       }

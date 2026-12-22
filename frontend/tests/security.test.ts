@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { amountSchema, depositSchema } from "../src/server/services/finance";
-import { endpoint, json, emailSchema } from "../src/server/http";
+import {
+  endpoint,
+  json,
+  emailSchema,
+  passwordSchema,
+} from "../src/server/http";
 import { generateCsrfToken } from "../src/server/auth/csrf";
 
 vi.stubEnv("DATABASE_URL", "postgresql://unused:unused@localhost/unused");
@@ -40,6 +45,10 @@ describe("strict financial inputs", () => {
     expect(emailSchema.parse("Member@EXAMPLE.test")).toBe(
       "member@example.test",
     ));
+  it("accepts a 6-character password and rejects a 5-character one", () => {
+    expect(passwordSchema.safeParse("abcdef").success).toBe(true);
+    expect(passwordSchema.safeParse("abcde").success).toBe(false);
+  });
 });
 describe("HTTP mutation security", () => {
   it.each([undefined, "https://foreign.example"])(

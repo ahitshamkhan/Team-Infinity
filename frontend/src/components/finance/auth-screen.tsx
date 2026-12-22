@@ -21,6 +21,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import {
+  PASSWORD_HINT,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+} from "@/lib/password-rules";
 import type { SelfView } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -525,9 +530,7 @@ export function AuthScreen({
               <Field
                 label={mode === "reset-password" ? "New password" : "Password"}
                 id="auth-password"
-                hint={
-                  mode !== "login" ? "Use 12 to 128 characters." : undefined
-                }
+                hint={mode !== "login" ? PASSWORD_HINT : undefined}
               >
                 <Input
                   id="auth-password"
@@ -537,8 +540,8 @@ export function AuthScreen({
                     mode === "login" ? "current-password" : "new-password"
                   }
                   required
-                  minLength={mode === "login" ? 1 : 12}
-                  maxLength={128}
+                  minLength={mode === "login" ? 1 : PASSWORD_MIN}
+                  maxLength={PASSWORD_MAX}
                   className={credentialClass}
                 />
               </Field>
@@ -554,8 +557,8 @@ export function AuthScreen({
                     type="password"
                     autoComplete="new-password"
                     required
-                    minLength={12}
-                    maxLength={128}
+                    minLength={PASSWORD_MIN}
+                    maxLength={PASSWORD_MAX}
                     className={mismatch ? invalidInput : undefined}
                   />
                 </Field>

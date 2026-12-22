@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "../../src/generated/prisma/client";
 import { hashPassword } from "../../src/server/auth/password-crypto";
+import { PASSWORD_MAX, PASSWORD_MIN } from "../../src/lib/password-rules";
 
 export class OperatorError extends Error {}
 
@@ -84,7 +85,9 @@ export async function bootstrapAdmin(
   let confirmation = "";
   let passwordHash: string;
   try {
-    password = await readPassword("Initial password (12 to 128 characters): ");
+    password = await readPassword(
+      `Initial password (${PASSWORD_MIN} to ${PASSWORD_MAX} characters): `,
+    );
     confirmation = await readPassword("Confirm initial password: ");
     if (password !== confirmation)
       throw new OperatorError("Passwords do not match.");

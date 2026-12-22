@@ -264,7 +264,7 @@ it("rejects password mismatch, invalid length and cancellation without writes", 
   for (const invalid of ["short", "x".repeat(129)])
     await expect(
       bootstrapAdmin(db, input, true, async () => invalid),
-    ).rejects.toThrow("12 and 128");
+    ).rejects.toThrow("6 and 128");
   await expect(
     bootstrapAdmin(db, input, true, async () => {
       throw Error("cancelled");

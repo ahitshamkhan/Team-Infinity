@@ -22,7 +22,7 @@ npx.cmd tsx prisma/scripts/cli.ts admins bootstrap --email "AUTHORIZED_EMAIL" --
 ```
 
 Apply requires an interactive terminal for both input and output. Enter and
-confirm a unique password of 12 to 128 characters. Input is hidden, including
+confirm a unique password of 6 to 128 characters. Input is hidden, including
 character count. Password arguments, pipes and redirected output are rejected.
 Ctrl+C cancels. Never put passwords in manifests, shell arguments or logs.
 The operator label is nonsecret and becomes the audit actor label.
