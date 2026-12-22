@@ -244,6 +244,33 @@ export async function groupView(tx: Tx, id: string) {
     version: group.version,
   };
 }
+export async function groupViews(tx: Tx, q?: string) {
+  const groups = await tx.group.findMany({
+    where: { name: { contains: q, mode: "insensitive" } },
+    include: { _count: { select: { members: true } } },
+    orderBy: { code: "asc" },
+  });
+  if (groups.length === 0) return [];
+  const sums = await tx.transaction.groupBy({
+    by: ["groupId", "kind"],
+    where: { status: "active", groupId: { in: groups.map((g) => g.id) } },
+    _sum: { amount: true },
+  });
+  const total = (id: string, kind: string) =>
+    (
+      sums.find((r) => r.groupId === id && r.kind === kind)?._sum.amount ??
+      new Prisma.Decimal(0)
+    ).toFixed(2);
+  return groups.map((group) => ({
+    id: group.id,
+    code: group.code,
+    name: group.name,
+    member_count: group._count.members,
+    contribution: total(group.id, "deposit"),
+    expenditure: total(group.id, "expense"),
+    version: group.version,
+  }));
+}
 async function insertDeposit(
   tx: Tx,
   actor: { id: string; name: string },

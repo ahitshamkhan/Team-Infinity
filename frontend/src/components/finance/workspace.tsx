@@ -24,6 +24,14 @@ import type {
 } from "@/lib/contracts";
 import { WorkspaceView, type ViewQuery } from "./workspace-view";
 import { emptyFilters } from "./transaction-filters";
+import {
+  cacheGeneration,
+  clearReadCache,
+  knownUserId,
+  readCacheGet,
+  readCacheKey,
+  readCacheSet,
+} from "@/lib/read-cache";
 import { LoadingState, Skeleton } from "./primitives";
 export const initialQuery: ViewQuery = {
   filters: { ...emptyFilters },
@@ -130,9 +138,13 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const activeRead = useRef<AbortController | null>(null);
+  const loadedAt = useRef(0);
+  const profileJson = useRef("");
+  const lastRun = useRef({ nav: "", query: initialQuery, revision: 0 });
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
     const logout = () => {
+      clearReadCache();
       activeRead.current?.abort();
       setState(null);
       // A document navigation also discards hidden pages retained by Next's
@@ -140,10 +152,22 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
       window.location.replace("/login");
     };
     window.addEventListener("portal:unauthorized", logout);
-    window.addEventListener("focus", refresh);
+    // Always re-check the session; reload the data only when it is stale or the profile changed.
+    const focus = () => {
+      api<SelfView>("/auth/me")
+        .then((profile) => {
+          if (
+            Date.now() - loadedAt.current > 60_000 ||
+            JSON.stringify(profile) !== profileJson.current
+          )
+            refresh();
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener("focus", focus);
     return () => {
       window.removeEventListener("portal:unauthorized", logout);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", focus);
     };
   }, [router, refresh]);
   useEffect(() => {
@@ -159,6 +183,18 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   useEffect(() => {
     const abort = new AbortController();
     activeRead.current = abort;
+    const startedGeneration = cacheGeneration();
+    const nav = `${path}|${screen}|${id ?? ""}`;
+    const typing =
+      lastRun.current.nav === nav &&
+      lastRun.current.revision === revision &&
+      lastRun.current.query !== query;
+    lastRun.current = { nav, query, revision };
+    const user = knownUserId();
+    const key = user ? readCacheKey(user, screen, id, query) : "";
+    const cached = key
+      ? readCacheGet<{ profile: SelfView; data: WorkspaceData }>(key)
+      : undefined;
     const read = <T,>(route: string) => api<T>(route, { signal: abort.signal });
     // Optional data never takes the page down. Aborts, expired sessions and the
     // screen's own main content still fail the whole load.
@@ -294,7 +330,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           if (index >= 0) groups[index] = detail;
         }
         if (!abort.signal.aborted) {
-          setState({
+          const next = {
             profile,
             data: {
               summary,
@@ -312,7 +348,16 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               extensions,
               pendingExtensions,
             },
-          });
+          };
+          readCacheSet(
+            readCacheKey(profile.user_id, screen, id, query),
+            profile.user_id,
+            next,
+            startedGeneration,
+          );
+          loadedAt.current = Date.now();
+          profileJson.current = JSON.stringify(profile);
+          setState(next);
           setError("");
         }
       } catch (e) {
@@ -324,10 +369,18 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
         if (!abort.signal.aborted) setLoading(false);
       }
     }
-    const timer = setTimeout(() => {
-      setLoading(true);
-      void load();
-    }, 180);
+    const timer = setTimeout(
+      () => {
+        if (cached) {
+          // Show the last copy at once; the refresh below replaces it or shows the error.
+          setState(cached.value);
+          setError("");
+          setLoading(false);
+        } else setLoading(true);
+        void load();
+      },
+      typing ? 180 : 0,
+    );
     return () => {
       clearTimeout(timer);
       abort.abort();
@@ -336,6 +389,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   async function logout() {
     try {
       await api("/auth/logout", { method: "POST", body: "{}" });
+      clearReadCache();
       activeRead.current?.abort();
       setState(null);
       window.location.replace("/login");

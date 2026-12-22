@@ -23,6 +23,7 @@ import {
   dateSchema,
   financialWrite,
   groupView,
+  groupViews,
   memberView,
   memberViews,
   summary,
@@ -217,11 +218,6 @@ export async function financeApi(c: Context, path: string) {
   // All queries contributing to one response share a consistent database snapshot.
   const result = await getPrisma().$transaction(
     async (tx) => {
-      await authority(
-        tx,
-        a.session.id,
-        path.startsWith("admin/") ? "admin" : "member",
-      );
       if (path === "finance/summary") return summary(tx);
       if (path === "admin/members/available")
         return tx.member
@@ -346,11 +342,7 @@ export async function financeApi(c: Context, path: string) {
       }
       if (kind === "groups") {
         const p = z.object({ q }).strict().parse(query(c));
-        const rows = await tx.group.findMany({
-          where: { name: { contains: p.q, mode: "insensitive" } },
-          orderBy: { code: "asc" },
-        });
-        return Promise.all(rows.map((r) => groupView(tx, r.id)));
+        return groupViews(tx, p.q);
       }
       if (kind === "members") {
         const p = pageSchema
@@ -416,7 +408,7 @@ export async function financeApi(c: Context, path: string) {
         page_size: p.page_size,
       };
     },
-    { isolationLevel: "RepeatableRead" },
+    { isolationLevel: "RepeatableRead", maxWait: 10000, timeout: 15000 },
   );
   return json(result);
 }

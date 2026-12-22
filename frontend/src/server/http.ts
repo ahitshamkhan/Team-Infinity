@@ -30,10 +30,13 @@ export const pageSchema = z.object({
 });
 export const uuid = z.uuid();
 export const emptySchema = z.object({}).strict();
+export type Access = Awaited<ReturnType<typeof authority>>;
 export type Context = {
   request: NextRequest;
   requestId: string;
   sessionId?: string;
+  /** Result of the one access check made by endpoint(); reused by authorized(). */
+  access?: Access;
   ip: string;
   flow?: string;
 };
@@ -53,11 +56,19 @@ export async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   }
   return schema.parse(value);
 }
+/** Applies the self/member/admin rules of authority() to an already loaded result. */
+export function permit(a: Access, permission: "self" | "member" | "admin") {
+  if (permission !== "self" && a.session.kind !== "full")
+    throw AppError.forbidden();
+  if (permission === "admin" && !a.isAdmin) throw AppError.forbidden();
+  return a;
+}
 export async function authorized(
   c: Context,
   permission: "self" | "member" | "admin",
 ) {
   if (!c.sessionId) throw AppError.unauthorized();
+  if (c.access) return permit(c.access, permission);
   return authority(getPrisma(), c.sessionId, permission);
 }
 export function clearAuth(response: NextResponse) {
@@ -93,6 +104,7 @@ export async function endpoint(
   const requestId = randomUUID();
   try {
     let sessionId: string | undefined;
+    let access: Access | undefined;
     const raw = request.cookies.get(cookie.sessionCookieName())?.value;
     if (raw) {
       const token = await verifyToken(raw);
@@ -100,6 +112,7 @@ export async function endpoint(
       const a = await authority(getPrisma(), token.sid, "self");
       if (a.user.id !== token.sub) throw AppError.unauthorized();
       sessionId = token.sid;
+      access = a;
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
       if (
@@ -127,6 +140,7 @@ export async function endpoint(
       request,
       requestId,
       sessionId,
+      access,
       ip: "unverified-peer",
       flow: request.cookies.get(cookie.flowCookieName())?.value,
     });

@@ -1,4 +1,5 @@
 import { parseResponse } from "./response-schemas";
+import { clearReadCache } from "./read-cache";
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -58,6 +59,7 @@ export async function api<T>(
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
+      if (response.status === 401 || response.status === 403) clearReadCache();
       if (response.status === 401 && typeof window !== "undefined")
         window.dispatchEvent(new Event("portal:unauthorized"));
       throw new ApiError(
@@ -70,6 +72,7 @@ export async function api<T>(
         Number(response.headers.get("Retry-After")) || 0,
       );
     }
+    if (options.method && options.method !== "GET") clearReadCache();
     return response.status === 204
       ? (undefined as T)
       : (parseResponse(
