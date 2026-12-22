@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type Context, authorized, body, json, uuid } from "./http";
 import { getPrisma } from "./db/prisma";
 import { AppError } from "./errors/app-error";
-import { authority } from "./services/identity";
+import type { authority } from "./services/identity";
 import type { Tx } from "./db/mutation";
 import {
   createFundSchema,
@@ -22,13 +22,14 @@ import { peopleCsv, summaryCsv } from "./services/fund-math";
 const READ = /^(funds|funds\/people|funds\/export\.csv|funds\/[^/]+|me\/dues)$/;
 type Authority = Awaited<ReturnType<typeof authority>>;
 async function snapshot<T>(
-  sessionId: string,
+  a: Authority,
   work: (tx: Tx, a: Authority) => Promise<T>,
 ) {
-  return getPrisma().$transaction(
-    async (tx) => work(tx, await authority(tx, sessionId, "member")),
-    { isolationLevel: "RepeatableRead" },
-  );
+  return getPrisma().$transaction(async (tx) => work(tx, a), {
+    isolationLevel: "RepeatableRead",
+    maxWait: 10000,
+    timeout: 15000,
+  });
 }
 
 /** Funds and dues routes. Returns null when the path is not one of them. */
@@ -58,7 +59,7 @@ export async function fundsApi(c: Context, path: string) {
       .object({ table: z.enum(["summary", "people"]) })
       .strict()
       .parse(Object.fromEntries(c.request.nextUrl.searchParams));
-    const t = await snapshot(a.session.id, (tx) => loadFundTable(tx));
+    const t = await snapshot(a, (tx) => loadFundTable(tx));
     return new NextResponse(
       p.table === "summary" ? summaryCsv(t) : peopleCsv(t),
       {
@@ -71,7 +72,7 @@ export async function fundsApi(c: Context, path: string) {
       },
     );
   }
-  const result = await snapshot(a.session.id, async (tx, auth) => {
+  const result = await snapshot(a, async (tx, auth) => {
     if (path === "me/dues") return memberDues(tx, auth.user.memberId);
     if (path === "funds/people") {
       const t = await loadFundTable(tx);

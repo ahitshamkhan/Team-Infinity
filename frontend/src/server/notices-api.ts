@@ -44,7 +44,7 @@ export async function noticesApi(c: Context, path: string) {
     if (path === "notices") {
       const a = await authorized(c, "member");
       return json(
-        await listNotices(a.session.id, noticeQuerySchema.parse(query(c))),
+        await listNotices(a.session.id, noticeQuerySchema.parse(query(c)), a),
       );
     }
     if (path === "me/notifications") {

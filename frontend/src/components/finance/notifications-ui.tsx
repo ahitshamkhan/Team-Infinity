@@ -77,7 +77,7 @@ function Row({
   );
 }
 
-/** Bell with unread badge. Polls the count every 60 s and when the window regains focus. */
+/** Bell with unread badge. Polls the count every 3 minutes while visible and when the window regains focus. */
 export function NotificationBell({
   href,
   preview,
@@ -123,7 +123,13 @@ export function NotificationBell({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshCount();
-    const t = setInterval(() => void refreshCount(), 60_000);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void refreshCount();
+    }, 180_000);
+    const visible = () => {
+      if (document.visibilityState === "visible") void refreshCount();
+    };
+    document.addEventListener("visibilitychange", visible);
     const sync = () => {
       void refreshCount();
       if (open) void refreshList();
@@ -132,6 +138,7 @@ export function NotificationBell({
     window.addEventListener(CHANGED, sync);
     return () => {
       clearInterval(t);
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("focus", sync);
       window.removeEventListener(CHANGED, sync);
     };

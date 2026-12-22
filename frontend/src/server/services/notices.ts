@@ -250,10 +250,11 @@ export async function noticeRecipients(
 export async function listNotices(
   sessionId: string,
   q: z.infer<typeof noticeQuerySchema>,
+  access?: Awaited<ReturnType<typeof authority>>,
 ) {
   return getPrisma().$transaction(
     async (tx) => {
-      const a = await authority(tx, sessionId, "member");
+      const a = access ?? (await authority(tx, sessionId, "member"));
       const rows = await tx.notice.findMany({
         where: { archivedAt: null },
         include: withRels,
@@ -271,7 +272,7 @@ export async function listNotices(
         page_size: q.page_size,
       };
     },
-    { isolationLevel: "RepeatableRead" },
+    { isolationLevel: "RepeatableRead", maxWait: 10000, timeout: 15000 },
   );
 }
 
@@ -336,11 +337,7 @@ async function claimEmail(tx: Tx, n: NoticeRow) {
 async function sendAfterCommit(n: NoticeRow, to: string[] | null) {
   if (!to?.length) return;
   try {
-    const r = await sendNoticeEmails(
-      to,
-      n.title,
-      noticeEmailText(n),
-    );
+    const r = await sendNoticeEmails(to, n.title, noticeEmailText(n));
     if (r.failed)
       console.error(
         `notice ${n.id}: ${r.failed} of ${to.length} emails failed`,
