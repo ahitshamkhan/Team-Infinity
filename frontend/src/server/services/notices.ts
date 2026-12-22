@@ -338,7 +338,7 @@ async function sendAfterCommit(n: NoticeRow, to: string[] | null) {
   try {
     const r = await sendNoticeEmails(
       to,
-      `Collective Finance notice: ${n.title}`,
+      n.title,
       noticeEmailText(n),
     );
     if (r.failed)
