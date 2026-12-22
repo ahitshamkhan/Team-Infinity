@@ -17,8 +17,10 @@ import {
   ShieldCheck,
   Users,
   X,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
+import { CREDITS } from "@/config/credits";
 import { api } from "@/lib/api";
 import type { SelfView } from "@/lib/contracts";
 import { ROADMAP, type MilestoneStatus } from "@/config/roadmap";
@@ -337,6 +339,12 @@ export function LandingPage() {
             </ul>
           </div>
           <div className="relative">
+            <div className="mb-4 flex justify-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-bold text-white">
+                <Zap aria-hidden className="size-3.5" />
+                Developed by {CREDITS.developer}
+              </span>
+            </div>
             <CarIllustration />
             <p className="relative mt-2 text-center text-xs font-bold tracking-[0.18em] text-[#e7f7ee]">
               3 WHEELS · ZERO EMISSIONS
@@ -710,6 +718,12 @@ export function LandingPage() {
               Team Infinity Finance Portal · PKR · Asia/Karachi
             </p>
           </div>
+        </div>
+        <div className="mx-auto max-w-[1200px] px-5 pb-11 md:px-8">
+          <p className="mt-6 text-center text-[13px] text-white/60 md:text-left">
+            © {CREDITS.year} {CREDITS.owner}. All rights reserved. Designed
+            &amp; developed by {CREDITS.developer}.
+          </p>
         </div>
       </footer>
 
