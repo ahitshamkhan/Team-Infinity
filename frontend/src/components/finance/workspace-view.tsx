@@ -97,7 +97,9 @@ export function WorkspaceView({
   onRefresh,
   query,
   onQuery,
+  viewSwitch,
 }: {
+  viewSwitch?: { value: Audience; onChange: (value: Audience) => void };
   screen: Screen;
   id?: string;
   path: string;
@@ -407,6 +409,7 @@ export function WorkspaceView({
       href={href}
       onAudience={onAudience}
       onLogout={onLogout}
+      viewSwitch={viewSwitch}
       myGroupId={mine?.current_group.id}
       pendingExtensions={
         data.pendingExtensions ??
@@ -1021,6 +1024,7 @@ export function WorkspaceView({
           profile={profile}
           preview={preview}
           onRefresh={onRefresh}
+          onLogout={onLogout}
         />
       )}
       {admin && correction && (

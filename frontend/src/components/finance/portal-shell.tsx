@@ -81,7 +81,10 @@ export function PortalShell({
   banner,
   pendingExtensions = 0,
   myGroupId,
+  viewSwitch,
 }: {
+  /** Shown only to real administrators. Display only; the server decides access. */
+  viewSwitch?: { value: Audience; onChange: (value: Audience) => void };
   myGroupId?: string;
   bell?: ReactNode;
   banner?: ReactNode;
@@ -162,7 +165,26 @@ export function PortalShell({
       )}
     </>
   );
-  const userCard = (
+  const switchControl = viewSwitch && (
+    <div
+      role="group"
+      aria-label="Display mode"
+      className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-background p-1"
+    >
+      {(["admin", "member"] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={viewSwitch.value === v}
+          onClick={() => viewSwitch.onChange(v)}
+          className={`min-h-10 rounded-full px-2 text-xs font-bold ${viewSwitch.value === v ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          {v === "admin" ? "View as admin" : "View as member"}
+        </button>
+      ))}
+    </div>
+  );
+  const renderUserCard = (inDialog: boolean) => (
     <div className="flex items-center gap-3 rounded-[20px] bg-background p-3.5">
       <Avatar name={profile.name} size={42} src={profile.avatar_url} />
       <div className="min-w-0 flex-1">
@@ -172,16 +194,18 @@ export function PortalShell({
           {preview ? " · preview" : ""}
         </p>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        onClick={onLogout}
-        aria-label={preview ? "Exit preview" : "Sign out"}
-        className="text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
-      >
-        <LogOut aria-hidden className="size-[18px]" />
-      </Button>
+      {!inDialog && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onLogout}
+          aria-label={preview ? "Exit preview" : "Sign out"}
+          className="text-muted-foreground hover:bg-[#e9eeeb] hover:text-foreground"
+        >
+          <LogOut aria-hidden className="size-[18px]" />
+        </Button>
+      )}
     </div>
   );
   const bottom = [
@@ -209,7 +233,10 @@ export function PortalShell({
         <div className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {nav}
         </div>
-        <div className="pt-5">{userCard}</div>
+        <div className="pt-5">
+          {switchControl}
+          {renderUserCard(false)}
+        </div>
       </aside>
       <div className="min-w-0 lg:pl-[264px]">
         <header className="flex min-h-[76px] items-center justify-between gap-4 px-4 pt-3 sm:px-10">
@@ -227,6 +254,11 @@ export function PortalShell({
             <span className="lg:hidden">
               <LogoMark size={36} />
             </span>
+            {viewSwitch && !isAdmin && (
+              <span className="rounded-full bg-soft-amber px-3 py-1 text-xs font-bold text-soft-amber-ink">
+                Viewing as member
+              </span>
+            )}
             <p className="hidden text-sm font-semibold text-muted-foreground sm:block">
               Workspace <span className="mx-2 text-faint">/</span>
               <span className="font-bold text-foreground">{title}</span>
@@ -316,7 +348,18 @@ export function PortalShell({
       <Dialog open={mobile} onOpenChange={setMobile} title="Navigation">
         <div className="grid gap-5">
           <div>{nav}</div>
-          {userCard}
+          <div>
+            {switchControl}
+            {renderUserCard(true)}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={onLogout}
+          >
+            {preview ? "Exit preview" : "Sign out"}
+          </Button>
         </div>
       </Dialog>
     </div>
