@@ -20,6 +20,8 @@ const member = z
     contribution: amount,
     avatar_url: z.string().nullable(),
     version: z.number().int(),
+    has_account: z.boolean().optional(),
+    is_admin: z.boolean().optional(),
   })
   .strict();
 const self = z
@@ -354,6 +356,10 @@ export function parseResponse(
   else if (route === "/admin/audit-events") schema = page(audit);
   else if (route === "/admin/members/available")
     schema = z.array(z.object({ id, name: z.string(), group_id: id }).strict());
+  else if (method === "POST" && /^\/admin\/members\/[^/]+\/remove$/.test(route))
+    schema = z
+      .object({ member_deleted: z.boolean(), account_removed: z.boolean() })
+      .strict();
   else if (method === "PATCH" && route.startsWith("/admin/members/"))
     schema = z
       .object({ id, name: z.string(), group_id: id, version: z.number().int() })

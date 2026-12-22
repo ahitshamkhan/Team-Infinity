@@ -141,13 +141,23 @@ type MemberWithAvatarAndGroup = Prisma.MemberGetPayload<{
   include: {
     group: true;
     user: { select: { id: true; avatar: { select: { version: true } } } };
+    authorizedAdmin: { select: { slot: true } };
   };
 }>;
+const memberInclude = {
+  group: true,
+  user: { select: { id: true, avatar: { select: { version: true } } } },
+  authorizedAdmin: { select: { slot: true } },
+} satisfies Prisma.MemberInclude;
 function toMemberView(
   member: MemberWithAvatarAndGroup,
   contribution: Prisma.Decimal,
+  admin = false,
 ) {
   return {
+    ...(admin
+      ? { has_account: !!member.user, is_admin: !!member.authorizedAdmin }
+      : {}),
     id: member.id,
     name: member.name,
     current_group: {
@@ -160,33 +170,32 @@ function toMemberView(
     version: member.version,
   };
 }
-export async function memberView(tx: Tx, id: string) {
+export async function memberView(tx: Tx, id: string, admin = false) {
   const member = await tx.member.findUnique({
     where: { id },
-    include: {
-      group: true,
-      user: { select: { id: true, avatar: { select: { version: true } } } },
-    },
+    include: memberInclude,
   });
   if (!member) throw AppError.notFound();
   const total = await tx.transaction.aggregate({
     where: { kind: "deposit", status: "active", memberId: id },
     _sum: { amount: true },
   });
-  return toMemberView(member, total._sum.amount ?? new Prisma.Decimal(0));
+  return toMemberView(
+    member,
+    total._sum.amount ?? new Prisma.Decimal(0),
+    admin,
+  );
 }
 export async function memberViews(
   tx: Tx,
   where: Prisma.MemberWhereInput,
   skip: number,
   take: number,
+  admin = false,
 ) {
   const members = await tx.member.findMany({
     where,
-    include: {
-      group: true,
-      user: { select: { id: true, avatar: { select: { version: true } } } },
-    },
+    include: memberInclude,
     orderBy: [{ name: "asc" }, { id: "asc" }],
     skip,
     take,
@@ -205,7 +214,7 @@ export async function memberViews(
     sums.map((s) => [s.memberId, s._sum.amount ?? new Prisma.Decimal(0)]),
   );
   return members.map((member) =>
-    toMemberView(member, totals.get(member.id) ?? new Prisma.Decimal(0)),
+    toMemberView(member, totals.get(member.id) ?? new Prisma.Decimal(0), admin),
   );
 }
 export async function groupView(tx: Tx, id: string) {

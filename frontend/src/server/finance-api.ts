@@ -13,7 +13,12 @@ import {
 import { getPrisma } from "./db/prisma";
 import { mutate } from "./db/mutation";
 import { AppError } from "./errors/app-error";
-import { audit, authority, registrationView } from "./services/identity";
+import {
+  audit,
+  authority,
+  registrationView,
+  removeMember,
+} from "./services/identity";
 import {
   dateSchema,
   financialWrite,
@@ -76,6 +81,26 @@ export async function financeApi(c: Context, path: string) {
       parts.length === 3 ? uuid.parse(parts[1]) : undefined,
     );
     return json(result.body, result.status);
+  }
+  const removal = /^admin\/members\/([^/]+)\/remove$/.exec(path);
+  if (method === "POST" && removal) {
+    const a = await authorized(c, "admin");
+    return json(
+      await removeMember(
+        a.session.id,
+        uuid.parse(removal[1]),
+        await body(
+          c,
+          z
+            .object({
+              expected_version: versionSchema,
+              reason: z.string().trim().min(5).max(500),
+            })
+            .strict(),
+        ),
+        c.requestId,
+      ),
+    );
   }
   if (method === "PATCH" && /^admin\/(members|groups)\/[^/]+$/.test(path)) {
     const a = await authorized(c, "admin");
@@ -299,7 +324,7 @@ export async function financeApi(c: Context, path: string) {
       const [kind, rawId] = path.split("/");
       if (rawId) {
         const id = uuid.parse(rawId);
-        if (kind === "members") return memberView(tx, id);
+        if (kind === "members") return memberView(tx, id, a.isAdmin);
         if (kind === "groups")
           return {
             ...(await groupView(tx, id)),
@@ -342,6 +367,7 @@ export async function financeApi(c: Context, path: string) {
             where,
             (p.page - 1) * p.page_size,
             p.page_size,
+            a.isAdmin,
           ),
           total: await tx.member.count({ where }),
           page: p.page,

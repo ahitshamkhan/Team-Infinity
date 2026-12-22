@@ -200,6 +200,36 @@ test.describe("Development presentation", () => {
     await expect(page.getByRole("dialog")).toContainText(
       `would be created in ${fixtureData.groups[0].code}`,
     );
+    await page.goto("/dev/preview/admin/members", {
+      waitUntil: "domcontentloaded",
+    });
+    // Sample Member 01 is an administrator and has no Remove action.
+    await expect(
+      page.getByRole("button", { name: "Edit member", exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText("No account").first()).toBeVisible();
+    await page
+      .getByRole("button", { name: "Remove", exact: true })
+      .first()
+      .click();
+    const removeDialog = page.getByRole("dialog");
+    await expect(removeDialog).toContainText(/Remove Sample Member \d+\?/);
+    await expect(removeDialog).not.toContainText("Sample Member 01?");
+    await expect(removeDialog).toContainText(
+      "They will be signed out and must request an account again. Past payments stay in the ledger.",
+    );
+    // The reason is required: submitting empty keeps the dialog without a result.
+    await removeDialog
+      .getByRole("button", { name: "Remove member", exact: true })
+      .click();
+    await expect(removeDialog).not.toContainText("No account or roster record");
+    await removeDialog.getByLabel("Reason").fill("Synthetic removal reason");
+    await removeDialog
+      .getByRole("button", { name: "Remove member", exact: true })
+      .click();
+    await expect(removeDialog).toContainText(
+      "No account or roster record was changed",
+    );
     await page.goto("/dev/preview/admin/groups", {
       waitUntil: "domcontentloaded",
     });

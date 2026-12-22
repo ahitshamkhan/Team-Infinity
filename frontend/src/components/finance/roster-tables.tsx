@@ -20,10 +20,15 @@ export function MemberTable({
   members,
   href,
   onEdit,
+  onRemove,
+  showAccount = false,
 }: {
   members: MemberView[];
   href: (path: string) => string;
   onEdit?: (m: MemberView) => void;
+  onRemove?: (m: MemberView) => void;
+  /** Admin view: flag members that have no linked account. */
+  showAccount?: boolean;
 }) {
   if (!members.length)
     return (
@@ -68,6 +73,9 @@ export function MemberTable({
               >
                 <Avatar name={m.name} size={42} src={m.avatar_url} />
                 <span className="min-w-0 break-words">{m.name}</span>
+                {showAccount && m.has_account === false && (
+                  <Badge>No account</Badge>
+                )}
               </Link>
             </td>
             <td className="min-w-0 max-md:col-start-1 max-md:row-start-2">
@@ -84,14 +92,21 @@ export function MemberTable({
             </td>
             <td className="text-right max-md:col-start-2 max-md:row-start-1">
               {onEdit ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="relative z-10"
-                  onClick={() => onEdit(m)}
-                >
-                  Edit member
-                </Button>
+                <div className="relative z-10 inline-flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => onEdit(m)}>
+                    Edit member
+                  </Button>
+                  {onRemove && !m.is_admin && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-destructive/40 text-destructive hover:bg-soft-red"
+                      onClick={() => onRemove(m)}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
               ) : (
                 <Link
                   aria-label={`View ${m.name}`}

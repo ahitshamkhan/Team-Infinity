@@ -157,6 +157,7 @@ const OPERATION_LABELS: Record<string, string> = {
   "user.suspend": "Account suspended",
   "user.restore": "Account restored",
   "member.create": "Member created",
+  "member.remove": "Member removed",
   "admin.bootstrap": "Admin account bootstrapped",
   "admin.login": "Admin verified login",
   "registration.verify": "Email verified",

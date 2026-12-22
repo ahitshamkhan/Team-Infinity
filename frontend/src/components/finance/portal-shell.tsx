@@ -19,6 +19,7 @@ import {
   Menu,
   ShieldCheck,
   Users,
+  UsersRound,
   Wallet,
   UserRound,
 } from "lucide-react";
@@ -79,7 +80,9 @@ export function PortalShell({
   bell,
   banner,
   pendingExtensions = 0,
+  myGroupId,
 }: {
+  myGroupId?: string;
   bell?: ReactNode;
   banner?: ReactNode;
   pendingExtensions?: number;
@@ -96,11 +99,22 @@ export function PortalShell({
   const [mobile, setMobile] = useState(false);
   const isAdmin = audience === "admin";
   const role = isAdmin ? "Administrator" : "Member";
+  const myGroupRoute = myGroupId ? `/groups/${myGroupId}` : undefined;
   function isActive(route: string) {
+    // Own group's page highlights "My group" only, never "Groups".
+    if (myGroupRoute && route === "/groups" && isActive(myGroupRoute))
+      return false;
     return (
       path === route || (route !== "/admin" && path.startsWith(route + "/"))
     );
   }
+  const workspace = myGroupRoute
+    ? shared.flatMap((item) =>
+        item.href === "/groups"
+          ? [item, { href: myGroupRoute, title: "My group", icon: UsersRound }]
+          : [item],
+      )
+    : shared;
   function renderNavItem({
     href: route,
     title: label,
@@ -134,7 +148,7 @@ export function PortalShell({
         WORKSPACE
       </p>
       <nav aria-label="Workspace" className="grid gap-1.5">
-        {shared.map(renderNavItem)}
+        {workspace.map(renderNavItem)}
       </nav>
       {isAdmin && (
         <>

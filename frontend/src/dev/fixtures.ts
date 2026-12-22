@@ -42,6 +42,9 @@ const members = Array.from({ length: 26 }, (_, i) => ({
   contribution: amounts[i] || "0.00",
   avatar_url: null,
   version: 1,
+  // Members from index 15 are the unlinked "available" roster entries.
+  has_account: i < 15,
+  is_admin: i === 0,
 }));
 // Fund definitions mirror the Excel tracker. Money is held as integer cents so the
 // synthetic totals stay exact; these figures are display data, never authoritative.
