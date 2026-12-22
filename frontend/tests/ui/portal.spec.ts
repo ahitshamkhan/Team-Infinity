@@ -189,6 +189,17 @@ test.describe("Development presentation", () => {
     await expect(page.getByRole("dialog")).toContainText(
       "No account or roster record was changed",
     );
+    await page.getByLabel("Roster member", { exact: true }).selectOption("new");
+    await expect(page.getByRole("dialog")).toContainText("Member name:");
+    await page
+      .getByLabel("Technical group", { exact: true })
+      .selectOption(fixtureData.groups[0].id);
+    await page
+      .getByRole("button", { name: "Approve registration", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText(
+      `would be created in ${fixtureData.groups[0].code}`,
+    );
     await page.goto("/dev/preview/admin/groups", {
       waitUntil: "domcontentloaded",
     });
