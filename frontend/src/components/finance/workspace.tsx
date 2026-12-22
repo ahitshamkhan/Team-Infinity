@@ -6,6 +6,7 @@ import { RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
+  Audience,
   AuditView,
   DuesView,
   ExtensionRequestView,
@@ -126,6 +127,24 @@ function OverviewSkeleton() {
     </div>
   );
 }
+const VIEW_KEY = "portal:view-as";
+function readView(): Audience {
+  try {
+    return window.sessionStorage.getItem(VIEW_KEY) === "member"
+      ? "member"
+      : "admin";
+  } catch {
+    return "admin";
+  }
+}
+function storeView(value: Audience | null) {
+  try {
+    if (value) window.sessionStorage.setItem(VIEW_KEY, value);
+    else window.sessionStorage.removeItem(VIEW_KEY);
+  } catch {
+    /* the choice just is not remembered */
+  }
+}
 export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   const router = useRouter();
   const path = usePathname();
@@ -138,12 +157,22 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const activeRead = useRef<AbortController | null>(null);
+  const [view, setView] = useState<Audience>("admin");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setView(readView());
+  }, []);
+  const changeView = useCallback((value: Audience) => {
+    setView(value);
+    storeView(value);
+  }, []);
   const loadedAt = useRef(0);
   const profileJson = useRef("");
   const lastRun = useRef({ nav: "", query: initialQuery, revision: 0 });
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
     const logout = () => {
+      storeView(null);
       clearReadCache();
       activeRead.current?.abort();
       setState(null);
@@ -389,6 +418,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   async function logout() {
     try {
       await api("/auth/logout", { method: "POST", body: "{}" });
+      storeView(null);
       clearReadCache();
       activeRead.current?.abort();
       setState(null);
@@ -398,6 +428,15 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
       setError((e as Error).message);
     }
   }
+  const realAdmin = state?.profile.role === "admin";
+  const audience: Audience = realAdmin ? view : "member";
+  const hideAdmin =
+    realAdmin &&
+    view === "member" &&
+    (screen === "admin" || path.startsWith("/admin"));
+  useEffect(() => {
+    if (hideAdmin) router.replace("/overview");
+  }, [hideAdmin, router]);
   if (!state) {
     const forbidden =
       error === "You do not have administrator access to this page.";
@@ -447,13 +486,16 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   return (
     <div aria-busy={loading}>
       <WorkspaceView
-        key={`${path}:${state.profile.user_id}:${state.profile.role}`}
+        key={`${path}:${state.profile.user_id}:${state.profile.role}:${audience}`}
         screen={screen}
         id={id}
         path={path}
         data={state.data}
         profile={state.profile}
-        audience={state.profile.role}
+        audience={audience}
+        viewSwitch={
+          realAdmin ? { value: view, onChange: changeView } : undefined
+        }
         href={(p) => p}
         onLogout={logout}
         onRefresh={refresh}

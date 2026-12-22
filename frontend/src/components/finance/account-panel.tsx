@@ -133,10 +133,12 @@ export function AccountPanel({
   profile,
   preview,
   onRefresh,
+  onLogout,
 }: {
   profile: SelfView;
   preview: boolean;
   onRefresh?: () => void;
+  onLogout?: () => void;
 }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -389,14 +391,25 @@ export function AccountPanel({
               applicable verification steps.
             </p>
           </div>
-          <Button
-            variant="outline"
-            className="border-destructive text-destructive hover:bg-soft-red"
-            disabled={busy}
-            onClick={() => action("/auth/logout-all", {})}
-          >
-            Sign out of all sessions
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={onLogout}
+            >
+              <LogOut aria-hidden />
+              Sign out
+            </Button>
+            <Button
+              variant="outline"
+              className="border-destructive text-destructive hover:bg-soft-red"
+              disabled={busy}
+              onClick={() => action("/auth/logout-all", {})}
+            >
+              Sign out of all sessions
+            </Button>
+          </div>
         </section>
       </div>
       <Dialog

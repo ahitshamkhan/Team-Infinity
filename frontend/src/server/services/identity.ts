@@ -8,6 +8,11 @@ import { hashPassword, verifyPassword, needsRehash } from "../auth/password";
 import { checkRateLimit, RATE_LIMITS } from "../auth/rate-limit";
 import { signToken } from "../auth/jwt";
 import { getEnv } from "../config/env";
+import {
+  afterResponse,
+  sendApprovedEmail,
+  sendNewRequestEmail,
+} from "./account-mail";
 import { consumeChallenge, startChallenge, throttle } from "./otp";
 import type { Prisma, User } from "../../generated/prisma/client";
 
@@ -286,7 +291,8 @@ export async function verifyOtp(
   requestId: string,
   previousSession?: string,
 ) {
-  return consumeChallenge(
+  let applicant: { name: string; email: string } | undefined;
+  const session = await consumeChallenge(
     flow,
     code,
     ["registration", "admin_login"],
@@ -313,6 +319,8 @@ export async function verifyOtp(
         },
         include: { avatar: { select: { version: true } } },
       });
+      if (!admin)
+        applicant = { name: updated.name, email: updated.emailNormalized };
       const session = await establish(tx, updated, admin, previousSession);
       await audit(
         tx,
@@ -327,6 +335,12 @@ export async function verifyOtp(
       return session;
     },
   );
+  // Only after the transaction committed; a mail failure never changes the result.
+  if (applicant) {
+    const who = applicant;
+    afterResponse(() => sendNewRequestEmail(who));
+  }
+  return session;
 }
 export async function recover(email: string, ip: string) {
   await throttle("recovery", email, ip);
@@ -417,7 +431,8 @@ export async function reviewUser(
   },
   requestId: string,
 ) {
-  return mutate(async (tx) => {
+  let approved: { name: string; email: string } | undefined;
+  const view = await mutate(async (tx) => {
     const a = await authority(tx, sessionId, "admin");
     const u = await tx.user.findUnique({ where: { id } });
     if (!u) throw AppError.notFound();
@@ -532,8 +547,15 @@ export async function reviewUser(
       { status: updated.status, member_id: updated.memberId },
       input.reason,
     );
+    if (action === "approve")
+      approved = { name: updated.name, email: updated.emailNormalized };
     return registrationView(updated);
   });
+  if (approved) {
+    const who = approved;
+    afterResponse(() => sendApprovedEmail(who));
+  }
+  return view;
 }
 
 export function maskEmail(email: string) {
