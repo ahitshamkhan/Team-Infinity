@@ -13,13 +13,14 @@ import {
 } from "./auth/csrf";
 import { validateOrigin, validateContentType } from "./auth/origin";
 import { authority } from "./services/identity";
+import { PASSWORD_MAX, PASSWORD_MIN } from "../lib/password-rules";
 
 export const emailSchema = z
   .string()
   .trim()
   .pipe(z.email().max(254))
   .transform((s) => s.toLowerCase());
-export const passwordSchema = z.string().min(12).max(128);
+export const passwordSchema = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
 export const nameSchema = z.string().trim().min(1).max(140);
 export const reasonSchema = z.string().trim().min(5).max(500);
 export const versionSchema = z.number().int().positive();

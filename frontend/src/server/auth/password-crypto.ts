@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { PASSWORD_MAX, PASSWORD_MIN } from "../../lib/password-rules";
 
 /**
  * Argon2id password hashing following OWASP recommendations.
@@ -18,8 +19,10 @@ const ARGON2_OPTIONS: argon2.HashOptions & { raw: false } = {
  * Returns an encoded string containing algorithm, params, salt and hash.
  */
 export async function hashPassword(plaintext: string): Promise<string> {
-  if (plaintext.length < 12 || plaintext.length > 128) {
-    throw new Error("Password must be between 12 and 128 characters");
+  if (plaintext.length < PASSWORD_MIN || plaintext.length > PASSWORD_MAX) {
+    throw new Error(
+      `Password must be between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters`,
+    );
   }
   return argon2.hash(plaintext, ARGON2_OPTIONS);
 }

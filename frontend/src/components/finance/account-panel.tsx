@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Loader2, LockKeyhole, LogOut } from "lucide-react";
 import { api } from "@/lib/api";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-rules";
 import type { SelfView } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -330,7 +331,7 @@ export function AccountPanel({
       <div className="grid min-w-0 gap-6">
         <Panel
           title="Change password"
-          description="Use at least 12 characters. You will sign in again after changing it."
+          description={`Use at least ${PASSWORD_MIN} characters. You will sign in again after changing it.`}
         >
           <form onSubmit={change} className="grid gap-5 px-6 pb-6">
             <IconBadge icon={LockKeyhole} />
@@ -348,8 +349,8 @@ export function AccountPanel({
                 id="new-password"
                 name="new_password"
                 type="password"
-                minLength={12}
-                maxLength={128}
+                minLength={PASSWORD_MIN}
+                maxLength={PASSWORD_MAX}
                 autoComplete="new-password"
                 required
               />
@@ -359,8 +360,8 @@ export function AccountPanel({
                 id="confirm-password"
                 name="confirm"
                 type="password"
-                minLength={12}
-                maxLength={128}
+                minLength={PASSWORD_MIN}
+                maxLength={PASSWORD_MAX}
                 autoComplete="new-password"
                 required
               />
