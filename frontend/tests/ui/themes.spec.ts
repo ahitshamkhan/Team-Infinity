@@ -162,6 +162,36 @@ test.describe("Portal themes", () => {
     }
   });
 
+  test("a saved theme shows before React loads", async ({ page }) => {
+    test.skip(
+      production,
+      "Development previews are not available in production.",
+    );
+    await page.addInitScript(() =>
+      localStorage.setItem("portal:theme", "midnight"),
+    );
+    await page.route("**/_next/static/**/*.js*", (route) => route.abort());
+    await page.goto("/dev/preview/overview", { waitUntil: "domcontentloaded" });
+    expect(await htmlTheme(page)).toBe("midnight");
+  });
+
+  test("the Classic Green swatch keeps its own colours in another theme", async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.addInitScript(() =>
+      localStorage.setItem("portal:theme", "midnight"),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/account", { waitUntil: "domcontentloaded" });
+    await expect.poll(() => htmlTheme(page)).toBe("midnight");
+    const dialog = await openThemeFromAccount(page);
+    await expect(dialog.locator('[data-theme-preview="classic"]')).toHaveCSS(
+      "background-color",
+      classicBackground,
+    );
+  });
+
   test("leaving the portal removes the theme", async ({ page }) => {
     await serve(page);
     await page.addInitScript(() =>

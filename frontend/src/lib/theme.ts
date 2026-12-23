@@ -24,6 +24,8 @@ export function readStoredTheme(): ThemeId {
     return DEFAULT_THEME;
   }
 }
+/** Runs while the HTML loads, so a saved theme shows before React starts. */
+export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(${JSON.stringify(THEMES.map((t) => t.id))}.indexOf(t)>-1)document.documentElement.dataset.theme=t}catch(e){}`;
 /** Returns false when the browser refuses storage (private mode, quota). */
 export function writeStoredTheme(id: ThemeId): boolean {
   try {

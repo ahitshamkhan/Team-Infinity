@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { THEMES, type ThemeId } from "@/lib/theme";
@@ -32,6 +33,11 @@ export function ThemeDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { active, preview, revert, apply } = useTheme();
+  // Closing by unmount (e.g. navigating away) must also drop the preview.
+  useEffect(() => {
+    if (!open) return;
+    return () => revert();
+  }, [open, revert]);
   function change(next: boolean) {
     if (!next) revert();
     onOpenChange(next);

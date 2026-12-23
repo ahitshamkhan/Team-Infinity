@@ -67,8 +67,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [previewing, setPreviewing] = useState<ThemeId | null>(null);
   const active = previewing ?? saved;
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = active;
-  }, [active]);
+    // While hydrating, `active` is still Classic; read the saved value directly.
+    document.documentElement.dataset.theme =
+      previewing ?? session ?? readStoredTheme();
+  }, [active, previewing, session]);
   useLayoutEffect(
     () => () => {
       delete document.documentElement.dataset.theme;

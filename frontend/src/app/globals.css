@@ -87,7 +87,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+[data-theme-preview] {
   /* Team Infinity design tokens (see design-reference/specs/tokens.md) */
   --background: #f4f6f5;
   --foreground: #111814;
