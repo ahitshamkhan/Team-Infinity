@@ -21,6 +21,7 @@ import {
 import type {
   Audience,
   FeedbackStatus,
+  PreviewAudience,
   Screen,
   SelfView,
   TransactionView,
@@ -45,7 +46,7 @@ import {
 import { businessToday, displayDate, money } from "@/lib/money";
 import { TransactionTable } from "./transaction-table";
 import { TransactionFilters, type Filters } from "./transaction-filters";
-import { MemberTable, GroupTable } from "./roster-tables";
+import { MemberTable, GroupTable, TeamLead } from "./roster-tables";
 import { ApprovalTable, AuditTable } from "./admin-tables";
 import { AdminActionDialog, type AdminAction } from "./admin-dialogs";
 import {
@@ -71,6 +72,7 @@ import { ManageNoticesPanel } from "./notice-admin";
 import { ExtensionsPanel } from "./extension-admin";
 import { FeedbackScreen } from "./feedback-ui";
 import { FeedbackInboxPanel } from "./feedback-admin";
+import { ManagedGroupsScreen, RolesPanel } from "./roles-ui";
 
 const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
@@ -95,6 +97,7 @@ export function WorkspaceView({
   profile,
   preview = false,
   audience,
+  groupAdmin = false,
   href,
   onAudience,
   onLogout,
@@ -111,8 +114,10 @@ export function WorkspaceView({
   profile: SelfView;
   preview?: boolean;
   audience: Audience;
+  /** The viewer is a group admin and is not in member view. */
+  groupAdmin?: boolean;
   href: (s: string) => string;
-  onAudience?: (a: Audience) => void;
+  onAudience?: (a: PreviewAudience) => void;
   onLogout: () => void;
   onRefresh: () => void;
   query: ViewQuery;
@@ -136,6 +141,13 @@ export function WorkspaceView({
     onRefresh();
   };
   const admin = audience === "admin";
+  const roleLabel = admin
+    ? "Super admin"
+    : groupAdmin
+      ? "Group admin"
+      : data.groups.some((g) => g.team_lead?.id === profile.member_id)
+        ? "Team lead"
+        : "Member";
   const update = (changes: Partial<ViewQuery>) =>
     onQuery({ ...query, ...changes, page: changes.page ?? 1 });
   const member = data.members.find((m) => m.id === id);
@@ -181,20 +193,24 @@ export function WorkspaceView({
                 : screen === "extensions"
                   ? "Review requests for more time to pay a fund."
                   : screen === "feedback"
-                    ? "Send feedback to the administrators and follow their replies."
+                    ? "Send feedback to the super admin and follow the replies."
                     : screen === "feedback-inbox"
                       ? "Feedback sent by members, with your status and reply."
-                      : screen === "members" || screen === "manage-members"
-                        ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-                        : screen === "groups" || screen === "manage-groups"
-                          ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-                          : screen === "approvals"
-                            ? "Review verified applicants and link each approved account to one authorized roster member."
-                            : screen === "audit"
-                              ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-                              : screen === "account"
-                                ? "Manage your password and sessions securely."
-                                : "Shared financial records, with original attribution and a traceable correction history.";
+                      : screen === "roles"
+                        ? "Choose the two group admins and a team lead for each group."
+                        : screen === "managed-groups"
+                          ? "The groups in your care, with their team lead and members."
+                          : screen === "members" || screen === "manage-members"
+                            ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                            : screen === "groups" || screen === "manage-groups"
+                              ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                              : screen === "approvals"
+                                ? "Review verified applicants and link each approved account to one authorized roster member."
+                                : screen === "audit"
+                                  ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                                  : screen === "account"
+                                    ? "Manage your password and sessions securely."
+                                    : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -413,6 +429,8 @@ export function WorkspaceView({
       title={screenTitles[screen]}
       profile={profile}
       audience={audience}
+      groupAdmin={groupAdmin}
+      roleLabel={roleLabel}
       preview={preview}
       href={href}
       onAudience={onAudience}
@@ -669,8 +687,14 @@ export function WorkspaceView({
               >
                 registration and account administration
               </Link>
-              . No roster additions, deletions or administrator promotions are
-              available.
+              . Group admins and team leads are chosen on the{" "}
+              <Link
+                className="font-medium text-primary underline"
+                href={href("/admin/roles")}
+              >
+                Roles page
+              </Link>
+              .
             </div>
           )}
         </Panel>
@@ -743,6 +767,9 @@ export function WorkspaceView({
       {screen === "group-detail" &&
         (group ? (
           <>
+            <div className="-mt-4 mb-6">
+              <TeamLead lead={group.team_lead} />
+            </div>
             <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
               {[
                 {
@@ -922,9 +949,23 @@ export function WorkspaceView({
             if (query.page > 1) update({ page: 1 });
             saved("Feedback sent.");
           }}
+          onDeleted={() => {
+            // The last row of a later page is gone: step back one page.
+            if (query.page > 1 && data.myFeedback?.items.length === 1)
+              update({ page: query.page - 1 });
+            saved("Feedback deleted.");
+          }}
           onRetry={onRefresh}
         />
       )}
+      {admin && screen === "roles" && data.roles && (
+        <RolesPanel roles={data.roles} preview={preview} onSaved={saved} />
+      )}
+      {(admin || groupAdmin) &&
+        screen === "managed-groups" &&
+        data.managedGroups && (
+          <ManagedGroupsScreen groups={data.managedGroups} href={href} />
+        )}
       {admin && screen === "feedback-inbox" && (
         <FeedbackInboxPanel
           inbox={data.feedbackInbox}

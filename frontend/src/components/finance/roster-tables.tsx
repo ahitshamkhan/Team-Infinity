@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, Layers3, Search } from "lucide-react";
-import type { GroupView, MemberView } from "@/lib/contracts";
+import type { GroupView, MemberView, PersonRef } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import {
   Avatar,
@@ -124,6 +124,18 @@ export function MemberTable({
   );
 }
 
+/** "Team lead: Name", shown to everyone. */
+export function TeamLead({ lead }: { lead: PersonRef | null }) {
+  return (
+    <p className="mt-1 text-[13px] font-semibold break-words text-muted-foreground">
+      Team lead:{" "}
+      <span className={lead ? "font-bold text-foreground" : ""}>
+        {lead?.name ?? "Not set"}
+      </span>
+    </p>
+  );
+}
+
 const groupTones: Tone[] = ["green", "blue", "orange"];
 
 export function GroupTable({
@@ -179,6 +191,7 @@ export function GroupTable({
             <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
               {g.member_count} {g.member_count === 1 ? "member" : "members"}
             </p>
+            <TeamLead lead={g.team_lead} />
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-2xl bg-background p-3.5">
             <div>

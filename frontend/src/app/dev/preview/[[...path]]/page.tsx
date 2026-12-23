@@ -39,6 +39,8 @@ async function PreviewContent({
     "/admin/extensions": "extensions",
     "/feedback": "feedback",
     "/admin/feedback": "feedback-inbox",
+    "/admin/roles": "roles",
+    "/managed-groups": "managed-groups",
   };
   const detail =
     segments.length === 2 &&
@@ -62,7 +64,9 @@ async function PreviewContent({
       path={path}
       data={fixtureData}
       profile={fixtureProfile}
-      initialAudience={audience === "member" ? "member" : "admin"}
+      initialAudience={
+        audience === "member" || audience === "group" ? audience : "admin"
+      }
     />
   );
 }

@@ -17,8 +17,12 @@ model Group {
   name      String   @db.VarChar(180)
   version   Int      @default(1)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// authorized_admins slot (2 or 3) of the group admin who looks after this group.
+  adminSlot        Int?    @map("admin_slot") @db.SmallInt
+  teamLeadMemberId String? @unique @map("team_lead_member_id") @db.Uuid
 
-  members      Member[]
+  teamLead     Member?  @relation("GroupTeamLead", fields: [teamLeadMemberId], references: [id], onDelete: SetNull)
+  members      Member[] @relation("GroupMembers")
   transactions Transaction[]
   notices      NoticeGroup[]
 
@@ -38,12 +42,13 @@ model Member {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  group           Group            @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  group           Group            @relation("GroupMembers", fields: [groupId], references: [id], onDelete: Restrict)
   authorizedAdmin AuthorizedAdmin?
   user            User?
   transactions    Transaction[]
   fundMemberships FundMember[]
   extensionRequests ExtensionRequest[]
+  leadsGroup      Group?           @relation("GroupTeamLead")
 
   @@index([groupId])
   @@map("members")
@@ -424,6 +429,8 @@ model Feedback {
   repliedAt DateTime? @map("replied_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   version   Int       @default(1)
+  /// Set when the sender removed it from their own list. The row is never deleted.
+  senderHiddenAt DateTime? @map("sender_hidden_at") @db.Timestamptz(6)
 
   user    User  @relation("FeedbackSender", fields: [userId], references: [id], onDelete: Restrict)
   replier User? @relation("FeedbackReplier", fields: [repliedBy], references: [id], onDelete: Restrict)

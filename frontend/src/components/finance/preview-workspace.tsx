@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type {
-  Audience,
+  PreviewAudience,
   Screen,
   SelfView,
   WorkspaceData,
@@ -24,7 +24,7 @@ export function PreviewWorkspace({
   path: string;
   data: WorkspaceData;
   profile: SelfView;
-  initialAudience: Audience;
+  initialAudience: PreviewAudience;
 }) {
   const [audience, setAudience] = useState(initialAudience);
   const [query, setQuery] = useState(initialQuery);
@@ -67,7 +67,10 @@ export function PreviewWorkspace({
     page: query.page,
     page_size: 25,
   });
-  if (audience === "member" && path.startsWith("/admin"))
+  if (
+    (audience !== "admin" && path.startsWith("/admin")) ||
+    (audience === "member" && screen === "managed-groups")
+  )
     return (
       <main className="mx-auto max-w-xl p-6 py-20">
         <ErrorState message="Member previews cannot open administrator screens." />
@@ -90,6 +93,11 @@ export function PreviewWorkspace({
         transactions: page(rows),
         registrations: page(registrations),
         audits: page(audits),
+        // A group admin gets only their own five groups from the service.
+        managedGroups:
+          audience === "group"
+            ? data.managedGroups?.slice(0, 5)
+            : data.managedGroups,
         myFeedback: page(data.myFeedback?.items ?? []),
         feedbackInbox: {
           ...page(
@@ -108,10 +116,12 @@ export function PreviewWorkspace({
               name: "Sample Member 01",
               email: "member@example.invalid",
               role: "member",
+              admin_role: audience === "group" ? "group" : null,
             }
       }
       preview
-      audience={audience}
+      audience={audience === "admin" ? "admin" : "member"}
+      groupAdmin={audience === "group"}
       href={href}
       onAudience={setAudience}
       onLogout={() => router.push("/login")}

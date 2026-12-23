@@ -16,6 +16,7 @@ import { AppError } from "./errors/app-error";
 import {
   audit,
   authority,
+  clearTeamLead,
   registrationView,
   removeMember,
 } from "./services/identity";
@@ -31,6 +32,8 @@ import {
 } from "./services/finance";
 import { fundsApi } from "./funds-api";
 import { noticesApi } from "./notices-api";
+import { rolesApi } from "./roles-api";
+import { notify } from "./services/notifications";
 import type { Prisma } from "../generated/prisma/client";
 
 const q = z.string().trim().max(160).optional();
@@ -59,6 +62,8 @@ export async function financeApi(c: Context, path: string) {
   if (funds) return funds;
   const notices = await noticesApi(c, path);
   if (notices) return notices;
+  const roles = await rolesApi(c, path);
+  if (roles) return roles;
   if (
     method === "POST" &&
     (path === "deposits" ||
@@ -174,6 +179,27 @@ export async function financeApi(c: Context, path: string) {
             { name: old.name, group_id: old.groupId },
             view,
           );
+          // A team lead must belong to the group they lead.
+          const led =
+            updated.groupId !== old.groupId
+              ? await clearTeamLead(tx, a.user, id, c.requestId)
+              : null;
+          const lead = led
+            ? await tx.user.findUnique({
+                where: { memberId: id },
+                select: { id: true },
+              })
+            : null;
+          if (led && lead)
+            await notify(tx, [
+              {
+                userId: lead.id,
+                type: "role_update",
+                title: "Team lead role ended",
+                body: `You moved to another group, so you are no longer the team lead of ${led.name}.`,
+                link: "/overview",
+              },
+            ]);
           return view;
         }
         const old = await tx.group.findUnique({ where: { id } });

@@ -312,7 +312,11 @@ export function AccountPanel({
               Name: profile.name,
               Email: profile.email,
               Access:
-                profile.role === "admin" ? "FYP Lead" : "Read only member",
+                profile.role === "admin"
+                  ? "FYP Lead"
+                  : profile.admin_role === "group"
+                    ? "Group admin"
+                    : "Read only member",
               "Linked member": profile.member_id || "Not yet linked",
             }).map(([label, value]) => (
               <div key={label} className="min-w-0">

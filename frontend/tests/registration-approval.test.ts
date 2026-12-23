@@ -10,7 +10,8 @@ function fakeDb() {
   const members = new Map<string, Row>();
   const groups = new Map<string, Row>();
   const sessions = new Map<string, Row>();
-  const admins: { memberId: string; emailNormalized: string }[] = [];
+  const admins: { slot: number; memberId: string; emailNormalized: string }[] =
+    [];
   const audits: Row[] = [];
   const byEmail = (email: unknown) =>
     [...users.values()].find((u) => u.emailNormalized === email) ?? null;
@@ -76,7 +77,11 @@ function fakeDb() {
     },
     group: {
       findUnique: async ({ where }: { where: Where }) =>
-        groups.get(where.id as string) ?? null,
+        [...groups.values()].find((g) =>
+          Object.entries(where).every(([k, v]) => g[k] === v),
+        ) ?? null,
+      update: async ({ where, data }: { where: Where; data: Where }) =>
+        applyUpdate(groups.get(where.id as string)!, data),
     },
     authorizedAdmin: {
       findUnique: async ({ where }: { where: Where }) =>
@@ -156,6 +161,7 @@ beforeEach(() => {
   };
   db.members.set(adminMember.id, adminMember);
   db.admins.push({
+    slot: 1,
     memberId: adminMember.id,
     emailNormalized: "admin@example.test",
   });

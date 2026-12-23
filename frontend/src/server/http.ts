@@ -12,7 +12,11 @@ import {
   verifyCsrfToken,
 } from "./auth/csrf";
 import { validateOrigin, validateContentType } from "./auth/origin";
-import { authority } from "./services/identity";
+import {
+  assertPermission,
+  authority,
+  type Permission,
+} from "./services/identity";
 import { PASSWORD_MAX, PASSWORD_MIN } from "../lib/password-rules";
 
 export const emailSchema = z
@@ -56,17 +60,12 @@ export async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   }
   return schema.parse(value);
 }
-/** Applies the self/member/admin rules of authority() to an already loaded result. */
-export function permit(a: Access, permission: "self" | "member" | "admin") {
-  if (permission !== "self" && a.session.kind !== "full")
-    throw AppError.forbidden();
-  if (permission === "admin" && !a.isAdmin) throw AppError.forbidden();
+/** Applies the permission rules of authority() to an already loaded result. */
+export function permit(a: Access, permission: Permission) {
+  assertPermission(a, permission);
   return a;
 }
-export async function authorized(
-  c: Context,
-  permission: "self" | "member" | "admin",
-) {
+export async function authorized(c: Context, permission: Permission) {
   if (!c.sessionId) throw AppError.unauthorized();
   if (c.access) return permit(c.access, permission);
   return authority(getPrisma(), c.sessionId, permission);

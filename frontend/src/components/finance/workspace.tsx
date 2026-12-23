@@ -15,10 +15,12 @@ import type {
   NoticeView,
   FundsData,
   GroupView,
+  ManagedGroupView,
   MemberView,
   PageResult,
   PeopleDuesData,
   RegistrationView,
+  RolesView,
   Screen,
   SelfView,
   SummaryView,
@@ -82,7 +84,11 @@ const screensWithoutFunds: Screen[] = [
   "notifications",
   "feedback",
   "feedback-inbox",
+  "roles",
+  "managed-groups",
 ];
+const NO_ADMIN_ACCESS = "You do not have administrator access to this page.";
+const NO_GROUP_ADMIN_ACCESS = "Only group admins can open this page.";
 const blankPage = <T,>(): PageResult<T> => ({
   items: [],
   total: 0,
@@ -260,11 +266,13 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           (screen === "admin" || path.startsWith("/admin/")) &&
           profile.role !== "admin"
         )
-          throw new ApiError(
-            "You do not have administrator access to this page.",
-            403,
-            "FORBIDDEN",
-          );
+          throw new ApiError(NO_ADMIN_ACCESS, 403, "FORBIDDEN");
+        if (
+          screen === "managed-groups" &&
+          profile.role !== "admin" &&
+          profile.admin_role !== "group"
+        )
+          throw new ApiError(NO_GROUP_ADMIN_ACCESS, 403, "FORBIDDEN");
         const admin = profile.role === "admin";
         const registrations = new URLSearchParams({
           status: query.registrationStatus,
@@ -299,6 +307,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           pendingExtensions,
           myFeedback,
           feedbackInbox,
+          roles,
+          managedGroups,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -363,6 +373,12 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
                 `/admin/feedback?status=${query.feedbackStatus}&page=${query.page}&page_size=25`,
               ).then((r) => r && { ...r, status: query.feedbackStatus })
             : Promise.resolve(undefined),
+          admin && screen === "roles"
+            ? read<RolesView>("/admin/roles")
+            : Promise.resolve(undefined),
+          screen === "managed-groups"
+            ? read<ManagedGroupView[]>("/group-admin/groups")
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -395,6 +411,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               pendingExtensions,
               myFeedback,
               feedbackInbox,
+              roles,
+              managedGroups,
             },
           };
           readCacheSet(
@@ -448,17 +466,20 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
     }
   }
   const realAdmin = state?.profile.role === "admin";
+  const realGroupAdmin = !realAdmin && state?.profile.admin_role === "group";
   const audience: Audience = realAdmin ? view : "member";
   const hideAdmin =
-    realAdmin &&
+    (realAdmin || realGroupAdmin) &&
     view === "member" &&
-    (screen === "admin" || path.startsWith("/admin"));
+    (screen === "admin" ||
+      screen === "managed-groups" ||
+      path.startsWith("/admin"));
   useEffect(() => {
     if (hideAdmin) router.replace("/overview");
   }, [hideAdmin, router]);
   if (!state) {
     const forbidden =
-      error === "You do not have administrator access to this page.";
+      error === NO_ADMIN_ACCESS || error === NO_GROUP_ADMIN_ACCESS;
     return (
       <main className="mx-auto w-full max-w-5xl p-4 py-10 sm:p-6 sm:py-20">
         {loading ? (
@@ -505,15 +526,18 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
   return (
     <div aria-busy={loading}>
       <WorkspaceView
-        key={`${path}:${state.profile.user_id}:${state.profile.role}:${audience}`}
+        key={`${path}:${state.profile.user_id}:${state.profile.role}:${state.profile.admin_role}:${view}`}
         screen={screen}
         id={id}
         path={path}
         data={state.data}
         profile={state.profile}
         audience={audience}
+        groupAdmin={realGroupAdmin && view === "admin"}
         viewSwitch={
-          realAdmin ? { value: view, onChange: changeView } : undefined
+          realAdmin || realGroupAdmin
+            ? { value: view, onChange: changeView }
+            : undefined
         }
         href={(p) => p}
         onLogout={logout}

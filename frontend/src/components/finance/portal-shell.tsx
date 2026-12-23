@@ -21,6 +21,7 @@ import {
   MessageSquareText,
   Palette,
   ShieldCheck,
+  UserCog,
   Users,
   UsersRound,
   Wallet,
@@ -28,7 +29,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import type { Audience, SelfView } from "@/lib/contracts";
+import type { Audience, PreviewAudience, SelfView } from "@/lib/contracts";
 import { LogoMark } from "./logo-mark";
 import { ThemeDialog } from "./theme-picker";
 import { Avatar } from "./primitives";
@@ -71,7 +72,11 @@ const admin = [
   { href: "/admin/feedback", title: "Feedback inbox", icon: Inbox },
   { href: "/admin/members", title: "Manage members", icon: Users },
   { href: "/admin/groups", title: "Manage groups", icon: Layers3 },
+  { href: "/admin/roles", title: "Roles", icon: UserCog },
   { href: "/admin/audit", title: "Audit history", icon: ShieldCheck },
+];
+const groupAdminMenu = [
+  { href: "/managed-groups", title: "Groups I manage", icon: Layers3 },
 ];
 export function PortalShell({
   children,
@@ -80,6 +85,8 @@ export function PortalShell({
   profile,
   preview = false,
   audience,
+  groupAdmin = false,
+  roleLabel,
   onAudience,
   href,
   onLogout,
@@ -89,7 +96,7 @@ export function PortalShell({
   myGroupId,
   viewSwitch,
 }: {
-  /** Shown only to real administrators. Display only; the server decides access. */
+  /** Shown to the super admin and group admins. Display only; the server decides access. */
   viewSwitch?: { value: Audience; onChange: (value: Audience) => void };
   myGroupId?: string;
   bell?: ReactNode;
@@ -101,14 +108,17 @@ export function PortalShell({
   profile: SelfView;
   preview?: boolean;
   audience: Audience;
-  onAudience?: (value: Audience) => void;
+  /** Show the group admin menu. Display only. */
+  groupAdmin?: boolean;
+  /** Super admin, Group admin, Team lead or Member. */
+  roleLabel: string;
+  onAudience?: (value: PreviewAudience) => void;
   href: (path: string) => string;
   onLogout: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const isAdmin = audience === "admin";
-  const role = isAdmin ? "Administrator" : "Member";
   const myGroupRoute = myGroupId ? `/groups/${myGroupId}` : undefined;
   function isActive(route: string) {
     // Own group's page highlights "My group" only, never "Groups".
@@ -160,6 +170,16 @@ export function PortalShell({
       <nav aria-label="Workspace" className="grid gap-1.5">
         {workspace.map(renderNavItem)}
       </nav>
+      {groupAdmin && (
+        <>
+          <p className="mt-6 mb-2 px-4 text-[11px] font-bold tracking-[0.14em] text-faint">
+            GROUP ADMIN
+          </p>
+          <nav aria-label="Group admin" className="grid gap-1.5">
+            {groupAdminMenu.map(renderNavItem)}
+          </nav>
+        </>
+      )}
       {isAdmin && (
         <>
           <p className="mt-6 mb-2 px-4 text-[11px] font-bold tracking-[0.14em] text-faint">
@@ -197,7 +217,7 @@ export function PortalShell({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-extrabold">{profile.name}</p>
         <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-          {role}
+          {roleLabel}
           {preview ? " · preview" : ""}
         </p>
       </div>
@@ -273,7 +293,7 @@ export function PortalShell({
             <span className="lg:hidden">
               <LogoMark size={36} />
             </span>
-            {viewSwitch && !isAdmin && (
+            {viewSwitch?.value === "member" && (
               <span className="rounded-full bg-soft-amber px-3 py-1 text-xs font-bold text-soft-amber-ink">
                 Viewing as member
               </span>
@@ -294,7 +314,7 @@ export function PortalShell({
                   {profile.name}
                 </span>
                 <span className="text-xs font-semibold text-muted-foreground">
-                  {role}
+                  {roleLabel}
                   {preview ? " · preview" : ""}
                 </span>
               </span>
@@ -314,10 +334,13 @@ export function PortalShell({
               <select
                 aria-label="Preview audience"
                 className="min-h-11 rounded-full border-[1.5px] border-amber-line bg-card px-4 text-foreground"
-                value={audience}
-                onChange={(e) => onAudience?.(e.target.value as Audience)}
+                value={groupAdmin ? "group" : audience}
+                onChange={(e) =>
+                  onAudience?.(e.target.value as PreviewAudience)
+                }
               >
                 <option value="admin">Administrator UI</option>
+                <option value="group">Group admin UI</option>
                 <option value="member">Member UI</option>
               </select>
             </label>

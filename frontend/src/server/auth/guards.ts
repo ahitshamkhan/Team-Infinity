@@ -4,6 +4,7 @@ import { getPrisma } from "../db/prisma";
 import { verifyToken } from "./jwt";
 import { loadSession } from "./session";
 import { AppError } from "../errors/app-error";
+import { adminRights } from "../services/identity";
 
 export interface AuthContext {
   userId: string;
@@ -18,7 +19,11 @@ export interface AuthContext {
     status: string;
     memberId: string | null;
   };
+  /** Super admin (slot 1) only. */
   isAdmin: boolean;
+  /** Slots 2 and 3. */
+  isGroupAdmin: boolean;
+  adminSlot: number | null;
 }
 
 function getSessionCookieName(): string {
@@ -60,8 +65,8 @@ async function extractAuth(): Promise<AuthContext | null> {
   // Suspended users cannot access any protected resource
   if (user.status === "suspended") return null;
 
-  // Check admin authorization from the fixed authorized_admins table
-  let isAdmin = false;
+  // Check admin authorization from the authorized_admins table
+  let adminSlot: number | null = null;
   if (
     user.status === "approved" &&
     user.memberId &&
@@ -74,7 +79,7 @@ async function extractAuth(): Promise<AuthContext | null> {
         emailNormalized: user.emailNormalized,
       },
     });
-    isAdmin = adminRow !== null;
+    adminSlot = adminRow?.slot ?? null;
   }
 
   return {
@@ -84,7 +89,7 @@ async function extractAuth(): Promise<AuthContext | null> {
     expiresAt: session.expiresAt,
     adminOtpAt: session.adminOtpAt,
     user,
-    isAdmin,
+    ...adminRights(adminSlot),
   };
 }
 
@@ -127,8 +132,8 @@ export async function requireMember(): Promise<AuthContext> {
 }
 
 /**
- * Require a full admin session with completed OTP verification.
- * Derives admin from the fixed authorized_admins table.
+ * Require a full super admin session (slot 1) with completed OTP verification.
+ * Group admins (slots 2 and 3) are refused.
  */
 export async function requireAdmin(): Promise<AuthContext> {
   const auth = await requireMember();
@@ -142,6 +147,18 @@ export async function requireAdmin(): Promise<AuthContext> {
     throw AppError.forbidden(
       "Administrator OTP verification is required.",
       "ADMIN_OTP_REQUIRED",
+    );
+  }
+  return auth;
+}
+
+/** Require a full session of the super admin or a group admin (slots 1 to 3). */
+export async function requireGroupAdmin(): Promise<AuthContext> {
+  const auth = await requireMember();
+  if (!auth.isAdmin && !auth.isGroupAdmin) {
+    throw AppError.forbidden(
+      "You do not have permission to perform this action.",
+      "NOT_GROUP_ADMIN",
     );
   }
   return auth;

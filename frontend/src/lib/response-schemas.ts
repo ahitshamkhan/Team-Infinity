@@ -1,6 +1,7 @@
 import { z } from "zod";
 const id = z.string().uuid();
 const amount = z.string().regex(/^-?\d+\.\d{2}$/);
+const person = z.object({ id, name: z.string() }).strict();
 const group = z
   .object({
     id,
@@ -10,6 +11,43 @@ const group = z
     expenditure: amount,
     member_count: z.number().int().nonnegative(),
     version: z.number().int(),
+    team_lead: person.nullable(),
+  })
+  .strict();
+const roles = z
+  .object({
+    group_admins: z.array(
+      z
+        .object({
+          slot: z.union([z.literal(2), z.literal(3)]),
+          holder: person.nullable(),
+        })
+        .strict(),
+    ),
+    groups: z.array(
+      z
+        .object({
+          id,
+          code: z.string(),
+          name: z.string(),
+          admin_slot: z.union([z.literal(2), z.literal(3)]).nullable(),
+          team_lead: person.nullable(),
+          eligible_members: z.array(
+            person.extend({ can_be_group_admin: z.boolean() }).strict(),
+          ),
+          version: z.number().int(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+const managedGroup = z
+  .object({
+    id,
+    code: z.string(),
+    name: z.string(),
+    team_lead: person.nullable(),
+    members: z.array(person.extend({ has_account: z.boolean() }).strict()),
   })
   .strict();
 const member = z
@@ -30,6 +68,7 @@ const self = z
     name: z.string(),
     email: z.string(),
     role: z.enum(["admin", "member"]),
+    admin_role: z.enum(["super", "group"]).nullable(),
     status: z.enum([
       "unverified",
       "pending",
@@ -161,6 +200,7 @@ const notification = z
       "extension_request",
       "feedback_new",
       "feedback_reply",
+      "role_update",
     ]),
     title: z.string(),
     body: z.string(),
@@ -199,7 +239,9 @@ const feedback = z
     version: z.number().int(),
   })
   .strict();
-const adminFeedback = feedback.extend({ user_name: z.string() }).strict();
+const adminFeedback = feedback
+  .extend({ user_name: z.string(), hidden_by_sender: z.boolean() })
+  .strict();
 const registration = z
   .object({
     id,
@@ -344,6 +386,14 @@ export function parseResponse(
     schema = extension;
   else if (route === "/me/feedback")
     schema = method === "GET" ? page(feedback) : feedback;
+  else if (/^\/me\/feedback\/[^/]+\/hide$/.test(route))
+    schema = z.object({ id, hidden: z.literal(true) }).strict();
+  else if (
+    route === "/admin/roles" ||
+    /^\/admin\/roles\/(group-admins|team-leads)\/[^/]+$/.test(route)
+  )
+    schema = roles;
+  else if (route === "/group-admin/groups") schema = z.array(managedGroup);
   else if (route === "/admin/feedback") schema = page(adminFeedback);
   else if (/^\/admin\/feedback\/[^/]+\/update$/.test(route))
     schema = adminFeedback;
@@ -351,9 +401,7 @@ export function parseResponse(
   else if (route === "/groups") schema = z.array(group);
   else if (/^\/members\/[^/]+$/.test(route)) schema = member;
   else if (/^\/groups\/[^/]+$/.test(route))
-    schema = group
-      .extend({ members: z.array(z.object({ id, name: z.string() }).strict()) })
-      .strict();
+    schema = group.extend({ members: z.array(person) }).strict();
   else if (/^\/transactions\/[^/]+$/.test(route)) schema = transaction;
   else if (route === "/transactions") schema = page(transaction);
   else if (

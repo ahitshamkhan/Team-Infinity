@@ -28,6 +28,7 @@ import {
 } from "./services/extensions";
 import {
   feedbackQuerySchema,
+  hideFeedback,
   listFeedback,
   listMyFeedback,
   myFeedbackQuerySchema,
@@ -137,6 +138,11 @@ export async function noticesApi(c: Context, path: string) {
       const a = await authorized(c, "member");
       const input = await body(c, sendFeedbackSchema);
       return json(await sendFeedback(a.session.id, input, c.requestId), 201);
+    }
+    if (/^me\/feedback\/[^/]+\/hide$/.test(path)) {
+      const a = await authorized(c, "member");
+      await body(c, emptySchema);
+      return json(await hideFeedback(a.session.id, idAt(path, 2), c.requestId));
     }
     if (/^admin\/feedback\/[^/]+\/update$/.test(path)) {
       const a = await authorized(c, "admin");

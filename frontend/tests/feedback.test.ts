@@ -8,7 +8,8 @@ type Where = Record<string, unknown>;
 function fakeDb() {
   const users = new Map<string, Row>();
   const sessions = new Map<string, Row>();
-  const admins: { memberId: string; emailNormalized: string }[] = [];
+  const admins: { slot: number; memberId: string; emailNormalized: string }[] =
+    [];
   const feedback: Row[] = [];
   const notifications: Row[] = [];
   const audits: Row[] = [];
@@ -35,7 +36,8 @@ function fakeDb() {
       },
     },
     authorizedAdmin: {
-      findMany: async () => admins,
+      findMany: async ({ where }: { where: { slot: number } }) =>
+        admins.filter((a) => a.slot === where.slot),
       findFirst: async ({ where }: { where: { OR: Where[] } }) =>
         admins.find((a) =>
           where.OR.some((w) =>
@@ -57,6 +59,7 @@ function fakeDb() {
           reply: null,
           repliedBy: null,
           repliedAt: null,
+          senderHiddenAt: null,
           createdAt: new Date(),
           version: 1,
           ...data,
@@ -83,9 +86,13 @@ function fakeDb() {
         const row = feedback.find((r) => r.id === where.id);
         return row ? withUser(row) : null;
       },
+      findFirst: async ({ where }: { where: Where }) =>
+        feedback.find((r) => matches(r, where)) ?? null,
       update: async ({ where, data }: { where: Where; data: Where }) => {
         const row = feedback.find((r) => r.id === where.id)!;
-        Object.assign(row, data, { version: (row.version as number) + 1 });
+        Object.assign(row, data, {
+          version: (row.version as number) + (data.version ? 1 : 0),
+        });
         return withUser(row);
       },
     },
@@ -143,9 +150,9 @@ let db: ReturnType<typeof fakeDb>;
 let alice: string;
 let bob: string;
 let admin: string;
-let admin2: string;
+let groupAdmin: string;
 
-function person(name: string, isAdmin = false) {
+function person(name: string, slot?: number) {
   const userId = randomUUID();
   const memberId = randomUUID();
   const emailNormalized = `${name.toLowerCase()}@example.test`;
@@ -157,14 +164,14 @@ function person(name: string, isAdmin = false) {
     status: "approved",
     emailVerifiedAt: new Date(),
   });
-  if (isAdmin) db.admins.push({ memberId, emailNormalized });
+  if (slot) db.admins.push({ slot, memberId, emailNormalized });
   const session = randomUUID();
   db.sessions.set(session, {
     id: session,
     userId,
     kind: "full",
     revokedAt: null,
-    adminOtpAt: isAdmin ? new Date() : null,
+    adminOtpAt: slot ? new Date() : null,
     expiresAt: new Date(Date.now() + 3600000),
   });
   return session;
@@ -207,8 +214,8 @@ beforeEach(() => {
   state.limit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
   alice = person("Alice");
   bob = person("Bob");
-  admin = person("Admin", true);
-  admin2 = person("Second", true);
+  admin = person("Admin", 1);
+  groupAdmin = person("Second", 2);
 });
 
 describe("feedback validation", () => {
@@ -327,7 +334,7 @@ describe("administrator feedback", () => {
     const body = { status: "reviewing", expected_version: 1 };
     expect((await call(admin, "POST", path, body)).body.version).toBe(2);
     await expect(
-      call(admin2, "POST", path, { ...body, status: "done" }),
+      call(admin, "POST", path, { ...body, status: "done" }),
     ).rejects.toMatchObject({ status: 409, code: "STALE_VERSION" });
     expect(db.feedbackRows[0]).toMatchObject({
       status: "reviewing",
@@ -345,7 +352,7 @@ describe("administrator feedback", () => {
     });
     expect(row).toMatchObject({ reply: REPLY, repliedBy: userOf(admin) });
     expect(row.repliedAt).toBeInstanceOf(Date);
-    await call(admin2, "POST", path, { status: "done", expected_version: 2 });
+    await call(admin, "POST", path, { status: "done", expected_version: 2 });
     expect(row).toMatchObject({ reply: REPLY, repliedBy: userOf(admin) });
     await call(admin, "POST", path, {
       status: "done",
@@ -380,13 +387,60 @@ describe("administrator feedback", () => {
   });
 });
 
-describe("feedback notifications", () => {
-  it("notifies each administrator once per new feedback", async () => {
+describe("hiding own feedback", () => {
+  const hide = (session: string, id: string) =>
+    call(session, "POST", `me/feedback/${id}/hide`, {});
+  it("hides only the caller's own row, and repeating it is harmless", async () => {
     await send(alice);
-    expect(db.notifications.map((n) => n.userId).sort()).toEqual(
-      [userOf(admin), userOf(admin2)].sort(),
-    );
-    expect(new Set(db.notifications.map((n) => n.dedupeKey)).size).toBe(2);
+    await send(bob);
+    const [mine, other] = db.feedbackRows;
+    await expect(hide(alice, other.id)).rejects.toMatchObject({ status: 404 });
+    await expect(hide(admin, mine.id)).rejects.toMatchObject({ status: 404 });
+    expect(other.senderHiddenAt).toBeNull();
+    expect(mine.senderHiddenAt).toBeNull();
+
+    expect((await hide(alice, mine.id)).status).toBe(200);
+    const first = mine.senderHiddenAt;
+    expect(first).toBeInstanceOf(Date);
+    expect((await hide(alice, mine.id)).status).toBe(200);
+    expect(mine.senderHiddenAt).toBe(first);
+    expect(
+      db.audits.filter((a) => a.operation === "feedback.hide"),
+    ).toHaveLength(1);
+    expect((await call(alice, "GET", "me/feedback")).body.total).toBe(0);
+    expect((await call(bob, "GET", "me/feedback")).body.total).toBe(1);
+    expect(db.feedbackRows).toHaveLength(2);
+  });
+  it("still shows the row to the super admin, without notifying the sender", async () => {
+    await send(alice);
+    const { id } = db.feedbackRows[0];
+    await hide(alice, id);
+    db.notifications.length = 0;
+    const inbox = await call(admin, "GET", "admin/feedback");
+    expect(inbox.body.items[0]).toMatchObject({
+      message: SECRET,
+      hidden_by_sender: true,
+      version: 1,
+    });
+    const saved = await call(admin, "POST", `admin/feedback/${id}/update`, {
+      status: "done",
+      reply: REPLY,
+      expected_version: 1,
+    });
+    expect(saved.body).toMatchObject({ status: "done", version: 2 });
+    expect(db.notifications).toHaveLength(0);
+  });
+  it("keeps the inbox closed to group admins", async () => {
+    await expect(
+      call(groupAdmin, "GET", "admin/feedback"),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("feedback notifications", () => {
+  it("notifies only the super admin, once per new feedback", async () => {
+    await send(alice);
+    expect(db.notifications.map((n) => n.userId)).toEqual([userOf(admin)]);
     for (const n of db.notifications)
       expect(n).toMatchObject({
         type: "feedback_new",
@@ -394,9 +448,9 @@ describe("feedback notifications", () => {
       });
     // Repeating the same rows adds nothing.
     await notify(db as never, db.notifications.slice() as never);
-    expect(db.notifications).toHaveLength(2);
+    expect(db.notifications).toHaveLength(1);
     await send(alice);
-    expect(db.notifications).toHaveLength(4);
+    expect(db.notifications).toHaveLength(2);
   });
   it("notifies the sender once per changed version", async () => {
     await send(alice);

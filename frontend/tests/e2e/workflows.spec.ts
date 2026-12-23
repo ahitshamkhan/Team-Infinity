@@ -299,12 +299,15 @@ test("administrator rejects an applicant and persists permitted roster edits", a
       .fill(await code("rejected@example.test"));
     await applicant.getByRole("button", { name: "Verify code" }).click();
     await expect(applicant).toHaveURL(/\/pending$/);
-    await login(admin, "admin2@example.test");
-    await expect(admin).toHaveURL(/\/verify$/);
-    await admin
-      .getByLabel("Verification code")
-      .fill(await code("admin2@example.test"));
-    await admin.getByRole("button", { name: "Verify code" }).click();
+    // Only slot 1 is a full administrator; its email may already be verified above.
+    await login(admin, "admin1@example.test");
+    await expect(admin).toHaveURL(/\/(verify|overview)$/);
+    if (admin.url().endsWith("/verify")) {
+      await admin
+        .getByLabel("Verification code")
+        .fill(await code("admin1@example.test"));
+      await admin.getByRole("button", { name: "Verify code" }).click();
+    }
     await expect(admin).toHaveURL(/\/overview$/);
     await admin.goto("/admin/approvals");
     await admin

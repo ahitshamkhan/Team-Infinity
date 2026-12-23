@@ -20,7 +20,8 @@ export type NotificationType =
   | "extension_decision"
   | "extension_request"
   | "feedback_new"
-  | "feedback_reply";
+  | "feedback_reply"
+  | "role_update";
 export interface NewNotification {
   userId: string;
   type: NotificationType;
@@ -57,9 +58,9 @@ export async function notify(tx: Tx, rows: NewNotification[]) {
   });
 }
 
-/** Approved, verified users who are administrators. */
+/** The super admin (slot 1), when their account is approved. Group admins are not included. */
 export async function adminUserIds(tx: Tx): Promise<string[]> {
-  const slots = await tx.authorizedAdmin.findMany();
+  const slots = await tx.authorizedAdmin.findMany({ where: { slot: 1 } });
   if (!slots.length) return [];
   const users = await tx.user.findMany({
     where: {

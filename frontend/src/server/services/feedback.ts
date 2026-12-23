@@ -51,6 +51,7 @@ export const feedbackView = (r: Omit<Row, "user">) => ({
 const adminFeedbackView = (r: Row) => ({
   ...feedbackView(r),
   user_name: r.user.name,
+  hidden_by_sender: r.senderHiddenAt !== null,
 });
 /** Never holds the message or the reply text, only whether a reply exists. */
 const auditView = (r: Omit<Row, "user">): Prisma.InputJsonObject => ({
@@ -129,7 +130,7 @@ export async function listMyFeedback(
   userId: string,
   q: z.infer<typeof myFeedbackQuerySchema>,
 ) {
-  const { rows, ...rest } = await rowsFor({ userId }, q);
+  const { rows, ...rest } = await rowsFor({ userId, senderHiddenAt: null }, q);
   return { items: rows.map(feedbackView), ...rest };
 }
 export async function listFeedback(q: z.infer<typeof feedbackQuerySchema>) {
@@ -138,6 +139,38 @@ export async function listFeedback(q: z.infer<typeof feedbackQuerySchema>) {
     q,
   );
   return { items: rows.map(adminFeedbackView), ...rest };
+}
+
+/** Removes the caller's own feedback from their list. The row stays for the super admin. */
+export async function hideFeedback(
+  sessionId: string,
+  id: string,
+  requestId: string,
+) {
+  return mutate(async (tx) => {
+    const a = await authority(tx, sessionId, "member");
+    const row = await tx.feedback.findFirst({
+      where: { id, userId: a.user.id },
+    });
+    if (!row) throw AppError.notFound();
+    if (!row.senderHiddenAt) {
+      await tx.feedback.update({
+        where: { id },
+        data: { senderHiddenAt: new Date() },
+      });
+      await audit(
+        tx,
+        a.user,
+        "feedback.hide",
+        "feedback",
+        id,
+        requestId,
+        { hidden_by_sender: false },
+        { hidden_by_sender: true },
+      );
+    }
+    return { id, hidden: true };
+  });
 }
 
 export async function updateFeedback(
@@ -185,6 +218,8 @@ export async function updateFeedback(
       auditView(old),
       auditView(row),
     );
+    // The sender removed it from their list, so there is nothing for them to open.
+    if (old.senderHiddenAt) return adminFeedbackView(row);
     const label = { new: "New", reviewing: "Reviewing", done: "Done" };
     const replied = replyChanged && reply !== null;
     await notify(tx, [

@@ -10,7 +10,8 @@ function fakeDb() {
   const members = new Map<string, Row>();
   const groups = new Map<string, Row>();
   const sessions = new Map<string, Row>();
-  const admins: { memberId: string; emailNormalized: string }[] = [];
+  const admins: { slot: number; memberId: string; emailNormalized: string }[] =
+    [];
   const audits: Row[] = [];
   const transactions: Row[] = [];
   const fundMembers: Row[] = [];
@@ -74,6 +75,14 @@ function fakeDb() {
       delete: async ({ where }: { where: Where }) => {
         members.delete(where.id as string);
       },
+    },
+    group: {
+      findUnique: async ({ where }: { where: Where }) =>
+        [...groups.values()].find((g) =>
+          Object.entries(where).every(([k, v]) => g[k] === v),
+        ) ?? null,
+      update: async ({ where, data }: { where: Where; data: Where }) =>
+        applyUpdate(groups.get(where.id as string)!, data),
     },
     transaction: {
       count: async ({ where }: { where: Where }) =>
@@ -194,6 +203,7 @@ beforeEach(() => {
   };
   db.members.set(adminMember.id, adminMember);
   db.admins.push({
+    slot: 1,
     memberId: adminMember.id,
     emailNormalized: "admin@example.test",
   });
@@ -326,6 +336,28 @@ describe("removeMember", () => {
     ).rejects.toMatchObject({ status: 403, code: "ADMIN_OPERATOR_ONLY" });
     expect(db.members.has(adminMember.id)).toBe(true);
     expect(db.audits).toHaveLength(0);
+  });
+
+  it("refuses a group admin with its own message", async () => {
+    db.admins.push({ slot: 3, memberId: member.id, emailNormalized: EMAIL });
+    await expect(
+      removeMember(adminSession, member.id, input(), randomUUID()),
+    ).rejects.toMatchObject({
+      status: 403,
+      message: "Remove the group admin role first.",
+    });
+    expect(db.members.has(member.id)).toBe(true);
+  });
+
+  it("clears the team lead, also when the member record is kept", async () => {
+    Object.assign(group, { teamLeadMemberId: member.id, version: 4 });
+    db.transactions.push({ id: randomUUID(), memberId: member.id });
+    await removeMember(adminSession, member.id, input(), randomUUID());
+    expect(db.members.has(member.id)).toBe(true);
+    expect(group).toMatchObject({ teamLeadMemberId: null, version: 5 });
+    expect(db.audits.map((a) => a.operation)).toContain(
+      "group.team_lead.clear",
+    );
   });
 
   it("rejects a stale member version without changing anything", async () => {
