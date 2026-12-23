@@ -25,6 +25,7 @@ model Group {
   members      Member[] @relation("GroupMembers")
   transactions Transaction[]
   notices      NoticeGroup[]
+  records      GroupRecord[]
 
   @@map("groups")
 }
@@ -49,6 +50,11 @@ model Member {
   fundMemberships FundMember[]
   extensionRequests ExtensionRequest[]
   leadsGroup      Group?           @relation("GroupTeamLead")
+  splitShares     ExpenseSplitMember[]
+  expensePayments ExpensePayer[]
+  groupDeposits   GroupRecord[]
+  groupPayments   GroupRecordPayer[]
+  groupShares     GroupRecordShare[]
 
   @@index([groupId])
   @@map("members")
@@ -107,6 +113,8 @@ model User {
   decidedExtensions    ExtensionRequest[]       @relation("ExtensionDecider")
   sentFeedback         Feedback[]               @relation("FeedbackSender")
   repliedFeedback      Feedback[]               @relation("FeedbackReplier")
+  createdGroupRecords  GroupRecord[]            @relation("GroupRecordCreator")
+  decidedGroupRecords  GroupRecord[]            @relation("GroupRecordDecider")
 
   @@index([status, createdAt, id])
   @@map("users")
@@ -207,6 +215,9 @@ model Transaction {
 
   replaces   Transaction? @relation("TransactionReplacement", fields: [replacesId], references: [id], onDelete: Restrict)
   replacedBy Transaction? @relation("TransactionReplacement")
+
+  split  ExpenseSplit?
+  payers ExpensePayer[]
 
   @@index([businessDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   @@index([recordedBy])
@@ -438,4 +449,114 @@ model Feedback {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("feedback")
+}
+
+// ======================================================
+// 18. EXPENSE SPLITS AND OWN-MONEY PAYERS (insert only)
+// ======================================================
+
+/// No row means: everyone, divisor 26, paid by the team fund.
+model ExpenseSplit {
+  transactionId String @id @map("transaction_id") @db.Uuid
+  kind          String @db.VarChar(8)
+  divisor       Int
+
+  transaction Transaction          @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members     ExpenseSplitMember[]
+
+  @@map("expense_splits")
+}
+
+/// Kinds "group" and "members" only.
+model ExpenseSplitMember {
+  transactionId String @map("transaction_id") @db.Uuid
+  memberId      String @map("member_id") @db.Uuid
+  seat          Int
+
+  split  ExpenseSplit @relation(fields: [transactionId], references: [transactionId], onDelete: Restrict, onUpdate: Restrict)
+  member Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([transactionId, memberId])
+  @@unique([transactionId, seat])
+  @@index([memberId])
+  @@map("expense_split_members")
+}
+
+model ExpensePayer {
+  transactionId String  @map("transaction_id") @db.Uuid
+  memberId      String  @map("member_id") @db.Uuid
+  amount        Decimal @db.Decimal(14, 2)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  member      Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([transactionId, memberId])
+  @@index([memberId])
+  @@map("expense_payers")
+}
+
+// ======================================================
+// 19. PRIVATE GROUP RECORDS (never part of the team fund)
+// ======================================================
+
+model GroupRecord {
+  id           String    @id @db.Uuid
+  groupId      String    @map("group_id") @db.Uuid
+  kind         String    @db.VarChar(8)
+  /// The depositing member; deposits only.
+  memberId     String?   @map("member_id") @db.Uuid
+  title        String    @db.VarChar(160)
+  amount       Decimal   @db.Decimal(14, 2)
+  businessDate DateTime  @map("business_date") @db.Date
+  note         String    @default("") @db.VarChar(1000)
+  status       String    @db.VarChar(10)
+  createdBy    String    @map("created_by") @db.Uuid
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote String?   @map("decision_note") @db.VarChar(500)
+  replacesId   String?   @map("replaces_id") @db.Uuid
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group    Group              @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  member   Member?            @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  creator  User               @relation("GroupRecordCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  decider  User?              @relation("GroupRecordDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+  replaces GroupRecord?       @relation("GroupRecordChange", fields: [replacesId], references: [id], onDelete: Restrict)
+  changes  GroupRecord[]      @relation("GroupRecordChange")
+  payers   GroupRecordPayer[]
+  shares   GroupRecordShare[]
+
+  @@index([groupId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([replacesId])
+  @@index([memberId])
+  @@map("group_records")
+}
+
+model GroupRecordPayer {
+  recordId String  @map("record_id") @db.Uuid
+  memberId String  @map("member_id") @db.Uuid
+  amount   Decimal @db.Decimal(14, 2)
+
+  record GroupRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  member Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([recordId, memberId])
+  @@index([memberId])
+  @@map("group_record_payers")
+}
+
+model GroupRecordShare {
+  recordId String @map("record_id") @db.Uuid
+  memberId String @map("member_id") @db.Uuid
+  seat     Int
+
+  record GroupRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  member Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([recordId, memberId])
+  @@unique([recordId, seat])
+  @@index([memberId])
+  @@map("group_record_shares")
 }

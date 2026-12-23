@@ -138,6 +138,11 @@ function fakeDb() {
     transaction: table([]),
     fundMember: table([]),
     extensionRequest: table([]),
+    expensePayer: table([]),
+    expenseSplitMember: table([]),
+    groupRecord: table([]),
+    groupRecordPayer: table([]),
+    groupRecordShare: table([]),
   };
 }
 

@@ -199,7 +199,7 @@ export function GroupTable({
                 Contribution
               </p>
               <p className="mt-1 text-[15px] text-brand-ink">
-                <MoneyText value={g.contribution} />
+                <GroupTotal value={g.contribution} />
               </p>
             </div>
             <div>
@@ -207,7 +207,7 @@ export function GroupTable({
                 Expenditure
               </p>
               <p className="mt-1 text-[15px]">
-                <MoneyText value={g.expenditure} />
+                <GroupTotal value={g.expenditure} />
               </p>
             </div>
           </div>
@@ -245,5 +245,14 @@ export function GroupTable({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A total of a group this viewer may not see arrives as null. */
+function GroupTotal({ value }: { value: string | null }) {
+  return value === null ? (
+    <span className="font-bold text-muted-foreground">Private</span>
+  ) : (
+    <MoneyText value={value} />
   );
 }

@@ -16,6 +16,11 @@ function fakeDb() {
   const transactions: Row[] = [];
   const fundMembers: Row[] = [];
   const extensions: Row[] = [];
+  const payers: Row[] = [];
+  const splitMembers: Row[] = [];
+  const groupHistory: Row[] = [];
+  const countOf = async ({ where }: { where: Where }) =>
+    groupHistory.filter((t) => t.memberId === where.memberId).length;
   const avatars: Row[] = [];
   const notifications: Row[] = [];
   const otps: Row[] = [];
@@ -45,6 +50,9 @@ function fakeDb() {
     transactions,
     fundMembers,
     extensions,
+    payers,
+    splitMembers,
+    groupHistory,
     avatars,
     notifications,
     otps,
@@ -96,6 +104,17 @@ function fakeDb() {
       count: async ({ where }: { where: Where }) =>
         extensions.filter((t) => t.memberId === where.memberId).length,
     },
+    expensePayer: {
+      count: async ({ where }: { where: Where }) =>
+        payers.filter((t) => t.memberId === where.memberId).length,
+    },
+    expenseSplitMember: {
+      count: async ({ where }: { where: Where }) =>
+        splitMembers.filter((t) => t.memberId === where.memberId).length,
+    },
+    groupRecord: { count: countOf },
+    groupRecordPayer: { count: async () => 0 },
+    groupRecordShare: { count: async () => 0 },
     authorizedAdmin: {
       findUnique: async ({ where }: { where: Where }) =>
         adminMatches(where) ?? null,
@@ -297,6 +316,9 @@ describe("removeMember", () => {
     ["transactions", () => db.transactions],
     ["fund memberships", () => db.fundMembers],
     ["extension requests", () => db.extensions],
+    ["own money in an expense", () => db.payers],
+    ["a share of a chosen split", () => db.splitMembers],
+    ["group records", () => db.groupHistory],
   ])(
     "keeps the member but removes the account when it has %s",
     async (_n, rows) => {

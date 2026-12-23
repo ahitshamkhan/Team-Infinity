@@ -69,7 +69,8 @@ export function PreviewWorkspace({
   });
   if (
     (audience !== "admin" && path.startsWith("/admin")) ||
-    (audience === "member" && screen === "managed-groups")
+    (audience === "member" &&
+      (screen === "managed-groups" || screen === "group-approvals"))
   )
     return (
       <main className="mx-auto max-w-xl p-6 py-20">

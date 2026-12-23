@@ -24,8 +24,9 @@ export interface GroupView {
   id: string;
   code: string;
   name: string;
-  contribution: string;
-  expenditure: string;
+  /** null: this group's money is private to you. */
+  contribution: string | null;
+  expenditure: string | null;
   member_count: number;
   version: number;
   team_lead: PersonRef | null;
@@ -192,7 +193,8 @@ export interface NotificationView {
     | "extension_request"
     | "feedback_new"
     | "feedback_reply"
-    | "role_update";
+    | "role_update"
+    | "group_record";
   title: string;
   body: string;
   link: string | null;
@@ -266,6 +268,92 @@ export interface AuditView {
   before_values: Record<string, unknown> | null;
   after_values: Record<string, unknown> | null;
 }
+export interface BalanceFigures {
+  /** deposits + own money - shares. Negative: the member has to pay. */
+  balance: string;
+  deposits: string;
+  own_money: string;
+  shares: string;
+}
+export interface BalancePurchase {
+  id: string;
+  title: string;
+  business_date: string;
+  cost: string;
+  my_share: string;
+  my_paid: string;
+}
+/** The signed-in member's own balance. */
+export interface MyBalanceView extends BalanceFigures {
+  purchases: PageResult<BalancePurchase>;
+}
+export interface MemberBalanceRow extends BalanceFigures {
+  member_id: string;
+  name: string;
+  group_name: string;
+}
+/** Super admin only. */
+export interface AdminBalancesView {
+  members: MemberBalanceRow[];
+  totals: BalanceFigures;
+  /** Seats of the team that nobody has joined yet, and their shares. */
+  waiting: { count: number; shares: string };
+  team_fund_cash: string;
+}
+export type SplitKind = "everyone" | "group" | "members";
+/** Super admin only: current split and payers of one expense. */
+export interface ExpenseMoneyView {
+  kind: SplitKind;
+  divisor: number;
+  member_ids: string[];
+  group_id: string | null;
+  paid_by: { member_id: string; name: string; amount: string }[];
+}
+export type GroupRecordStatus =
+  "pending" | "approved" | "rejected" | "cancelled" | "replaced" | "voided";
+/** A private group record, with what the viewer may do to it. */
+export interface GroupRecordView {
+  id: string;
+  group_id: string;
+  group_name: string;
+  kind: "deposit" | "purchase";
+  member_id: string | null;
+  member_name: string | null;
+  title: string;
+  amount: string;
+  business_date: string;
+  note: string;
+  status: GroupRecordStatus;
+  version: number;
+  created_at: string;
+  created_by_name: string;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  replaces_id: string | null;
+  pending_change_id: string | null;
+  paid_by: { member_id: string; name: string; amount: string }[];
+  shares: { member_id: string; name: string; share: string }[];
+  can_edit: boolean;
+  can_cancel: boolean;
+  can_request_change: boolean;
+  can_decide: boolean;
+  can_void: boolean;
+}
+export interface GroupRecordsView {
+  group_id: string;
+  /** Approved deposits minus what the group paid. */
+  money: string;
+  can_add: boolean;
+  members: PersonRef[];
+  balances: (BalanceFigures & {
+    member_id: string;
+    name: string;
+    current: boolean;
+  })[];
+  records: GroupRecordView[];
+}
+export type ApprovalsTab = "pending" | "history";
 export interface PageResult<T> {
   items: T[];
   total: number;
@@ -305,6 +393,14 @@ export interface WorkspaceData {
   roles?: RolesView;
   /** "Groups I manage" page only. */
   managedGroups?: ManagedGroupView[];
+  /** Overview and the My balance page only. */
+  myBalance?: MyBalanceView;
+  /** Group page, for people who may see that group. Null if it did not load. */
+  groupRecords?: GroupRecordsView | null;
+  /** Group approvals page only. */
+  approvals?: PageResult<GroupRecordView>;
+  /** Member balances page only. */
+  adminBalances?: AdminBalancesView;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -339,7 +435,10 @@ export type Screen =
   | "feedback"
   | "feedback-inbox"
   | "roles"
-  | "managed-groups";
+  | "managed-groups"
+  | "my-balance"
+  | "member-balances"
+  | "group-approvals";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -368,4 +467,7 @@ export const screenTitles: Record<Screen, string> = {
   "feedback-inbox": "Feedback inbox",
   roles: "Roles",
   "managed-groups": "Groups I manage",
+  "my-balance": "My balance",
+  "member-balances": "Member balances",
+  "group-approvals": "Group approvals",
 };

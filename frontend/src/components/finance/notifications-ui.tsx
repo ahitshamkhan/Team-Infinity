@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   ShieldCheck,
   Wallet,
+  Layers3,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -37,6 +38,7 @@ const typeIcon: Record<
   feedback_new: { icon: MessageSquareText, tone: "blue" },
   feedback_reply: { icon: MessageSquareText, tone: "green" },
   role_update: { icon: ShieldCheck, tone: "blue" },
+  group_record: { icon: Layers3, tone: "amber" },
 };
 const CHANGED = "portal:notifications-changed";
 const announce = () => window.dispatchEvent(new Event(CHANGED));

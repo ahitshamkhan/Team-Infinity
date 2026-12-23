@@ -719,13 +719,19 @@ export async function removeMember(
         },
       });
     }
-    const [transactions, funds, extensions] = await Promise.all([
+    // Anything that records money or history about this member keeps the row.
+    const history = await Promise.all([
       tx.transaction.count({ where: { memberId: id } }),
       tx.fundMember.count({ where: { memberId: id } }),
       tx.extensionRequest.count({ where: { memberId: id } }),
+      tx.expensePayer.count({ where: { memberId: id } }),
+      tx.expenseSplitMember.count({ where: { memberId: id } }),
+      tx.groupRecord.count({ where: { memberId: id } }),
+      tx.groupRecordPayer.count({ where: { memberId: id } }),
+      tx.groupRecordShare.count({ where: { memberId: id } }),
     ]);
     await clearTeamLead(tx, a.user, id, requestId);
-    const memberDeleted = !transactions && !funds && !extensions;
+    const memberDeleted = history.every((count) => count === 0);
     if (memberDeleted) await tx.member.delete({ where: { id } });
     await audit(
       tx,

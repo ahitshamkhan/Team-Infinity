@@ -7,8 +7,8 @@ const group = z
     id,
     code: z.string(),
     name: z.string(),
-    contribution: amount,
-    expenditure: amount,
+    contribution: amount.nullable(),
+    expenditure: amount.nullable(),
     member_count: z.number().int().nonnegative(),
     version: z.number().int(),
     team_lead: person.nullable(),
@@ -201,6 +201,7 @@ const notification = z
       "feedback_new",
       "feedback_reply",
       "role_update",
+      "group_record",
     ]),
     title: z.string(),
     body: z.string(),
@@ -282,6 +283,119 @@ const page = (schema: z.ZodType) =>
       page_size: z.number().int().positive().max(100),
     })
     .strict();
+const figures = {
+  balance: amount,
+  deposits: amount,
+  own_money: amount,
+  shares: amount,
+};
+const myBalance = z
+  .object({
+    ...figures,
+    purchases: page(
+      z
+        .object({
+          id,
+          title: z.string(),
+          business_date: z.string(),
+          cost: amount,
+          my_share: amount,
+          my_paid: amount,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+const adminBalances = z
+  .object({
+    members: z.array(
+      z
+        .object({
+          member_id: id,
+          name: z.string(),
+          group_name: z.string(),
+          ...figures,
+        })
+        .strict(),
+    ),
+    totals: z.object(figures).strict(),
+    waiting: z
+      .object({ count: z.number().int().nonnegative(), shares: amount })
+      .strict(),
+    team_fund_cash: amount,
+  })
+  .strict();
+const expenseMoney = z
+  .object({
+    kind: z.enum(["everyone", "group", "members"]),
+    divisor: z.number().int().positive(),
+    member_ids: z.array(id),
+    group_id: id.nullable(),
+    paid_by: z.array(
+      z.object({ member_id: id, name: z.string(), amount }).strict(),
+    ),
+  })
+  .strict();
+const groupRecord = z
+  .object({
+    id,
+    group_id: id,
+    group_name: z.string(),
+    kind: z.enum(["deposit", "purchase"]),
+    member_id: id.nullable(),
+    member_name: z.string().nullable(),
+    title: z.string(),
+    amount,
+    business_date: z.string(),
+    note: z.string(),
+    status: z.enum([
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled",
+      "replaced",
+      "voided",
+    ]),
+    version: z.number().int(),
+    created_at: z.string(),
+    created_by_name: z.string(),
+    decided_by_name: z.string().nullable(),
+    decided_at: z.string().nullable(),
+    decision_note: z.string().nullable(),
+    replaces_id: id.nullable(),
+    pending_change_id: id.nullable(),
+    paid_by: z.array(
+      z.object({ member_id: id, name: z.string(), amount }).strict(),
+    ),
+    shares: z.array(
+      z.object({ member_id: id, name: z.string(), share: amount }).strict(),
+    ),
+    can_edit: z.boolean(),
+    can_cancel: z.boolean(),
+    can_request_change: z.boolean(),
+    can_decide: z.boolean(),
+    can_void: z.boolean(),
+  })
+  .strict();
+const groupRecords = z
+  .object({
+    group_id: id,
+    money: amount,
+    can_add: z.boolean(),
+    members: z.array(person),
+    balances: z.array(
+      z
+        .object({
+          member_id: id,
+          name: z.string(),
+          current: z.boolean(),
+          ...figures,
+        })
+        .strict(),
+    ),
+    records: z.array(groupRecord),
+  })
+  .strict();
 export function parseResponse(
   path: string,
   method: string,
@@ -393,6 +507,15 @@ export function parseResponse(
     /^\/admin\/roles\/(group-admins|team-leads)\/[^/]+$/.test(route)
   )
     schema = roles;
+  else if (route === "/me/balance") schema = myBalance;
+  else if (route === "/admin/balances") schema = adminBalances;
+  else if (/^\/admin\/expenses\/[^/]+\/split$/.test(route))
+    schema = expenseMoney;
+  else if (/^\/groups\/[^/]+\/records$/.test(route))
+    schema = method === "GET" ? groupRecords : groupRecord;
+  else if (/^\/group-records\/[^/]+(\/(cancel|decide|void))?$/.test(route))
+    schema = groupRecord;
+  else if (route === "/group-approvals") schema = page(groupRecord);
   else if (route === "/group-admin/groups") schema = z.array(managedGroup);
   else if (route === "/admin/feedback") schema = page(adminFeedback);
   else if (/^\/admin\/feedback\/[^/]+\/update$/.test(route))
