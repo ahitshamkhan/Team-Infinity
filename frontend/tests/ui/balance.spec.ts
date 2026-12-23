@@ -116,7 +116,8 @@ test("an expense shows the share and sends who paid", async ({ page }) => {
   ).toHaveText("PKR 100.00 each");
   await page.getByRole("button", { name: "Add member" }).click();
   await page
-    .getByLabel("Member", { exact: true })
+    .getByRole("group", { name: "Who paid?" })
+    .getByLabel("Member")
     .selectOption(fixtureData.members[0].id);
   await page.getByLabel("Paid (PKR)").fill("1000");
   await expect(page.getByText("Team fund pays PKR 1,600.00.")).toBeVisible();

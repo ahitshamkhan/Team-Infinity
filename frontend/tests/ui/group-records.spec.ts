@@ -176,3 +176,36 @@ test("approvals have a history tab and are closed to members", async ({
   await open(page, "/group-approvals");
   await expect(page.getByRole("alert").first()).toContainText("group admins");
 });
+
+test("failed group records keep the rest of the group page", async ({
+  page,
+}) => {
+  await serve(page, "super");
+  await page.route(`**/api/v1/groups/${groupId}/records`, (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { code: "FAILED", message: "Synthetic failure" } },
+    }),
+  );
+  await open(page, `/groups/${groupId}`);
+  const main = page.locator("main");
+  await expect(main.getByRole("alert")).toContainText(
+    "Group money and records could not be loaded.",
+  );
+  await expect(
+    page.getByRole("heading", { name: fixtureData.groups[0].name }),
+  ).toBeVisible();
+  const members = main.locator("section").filter({
+    has: page.getByRole("heading", { name: "Current group members" }),
+  });
+  await expect(members.getByText(fixtureData.members[0].name)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Transaction history" }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("Historical group", { exact: true }),
+  ).toHaveValue(groupId);
+  await expect(
+    main.getByText(fixtureData.transactions.items[0].title!).first(),
+  ).toBeVisible();
+});

@@ -395,8 +395,8 @@ export interface WorkspaceData {
   managedGroups?: ManagedGroupView[];
   /** Overview and the My balance page only. */
   myBalance?: MyBalanceView;
-  /** Group page, for people who may see that group. */
-  groupRecords?: GroupRecordsView;
+  /** Group page, for people who may see that group. Null if it did not load. */
+  groupRecords?: GroupRecordsView | null;
   /** Group approvals page only. */
   approvals?: PageResult<GroupRecordView>;
   /** Member balances page only. */

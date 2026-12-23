@@ -421,7 +421,9 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           screen === "group-detail" && id
             ? groupVisible.then((visible) =>
                 visible
-                  ? read<GroupRecordsView>(`/groups/${id}/records`)
+                  ? optional<GroupRecordsView>(`/groups/${id}/records`).then(
+                      (records) => records ?? null,
+                    )
                   : undefined,
               )
             : Promise.resolve(undefined),

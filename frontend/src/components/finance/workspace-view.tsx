@@ -861,6 +861,18 @@ export function WorkspaceView({
                 </section>
               ))}
             </div>
+            {data.groupRecords === null && (
+              <Panel title="Group money" className="mb-6">
+                <div className="flex flex-wrap items-center gap-3 px-6 pb-6">
+                  <p role="alert" className="text-sm font-semibold">
+                    Group money and records could not be loaded.
+                  </p>
+                  <Button variant="outline" size="sm" onClick={onRefresh}>
+                    Retry
+                  </Button>
+                </div>
+              </Panel>
+            )}
             {data.groupRecords?.group_id === group.id && (
               <GroupRecordsSection
                 data={data.groupRecords}
