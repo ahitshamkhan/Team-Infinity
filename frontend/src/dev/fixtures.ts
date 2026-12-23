@@ -11,6 +11,8 @@ import type {
   NoticeView,
   NotificationView,
   ExtensionRequestView,
+  AdminFeedbackView,
+  FeedbackView,
 } from "@/lib/contracts";
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -469,6 +471,53 @@ export const fixtureExtensions: ExtensionRequestView[] = [
     version: 1,
   },
 ];
+export const fixtureMyFeedback: FeedbackView[] = [
+  {
+    id: uuid(930),
+    category: "suggestion",
+    message:
+      "Please add a monthly summary.\nIt would help when we plan the next purchase.",
+    status: "done",
+    reply: "Good idea. It is planned for January.",
+    replied_at: "2026-12-14T09:00:00Z",
+    created_at: "2026-12-13T09:00:00Z",
+    version: 2,
+  },
+  {
+    id: uuid(931),
+    category: "problem",
+    message: "The due date on my phone was hard to read.",
+    status: "new",
+    reply: null,
+    replied_at: null,
+    created_at: "2026-12-12T09:00:00Z",
+    version: 1,
+  },
+];
+/** 27 new items (two pages), one in review and one done. */
+export const fixtureFeedbackInbox: AdminFeedbackView[] = [
+  ...Array.from({ length: 27 }, (_, i): AdminFeedbackView => ({
+    id: uuid(940 + i),
+    category: (["suggestion", "problem", "other"] as const)[i % 3],
+    message:
+      i === 0
+        ? `<b>Plain text only</b> ${"longword".repeat(30)}`
+        : `Synthetic feedback message ${i + 1}.`,
+    status: "new",
+    reply: null,
+    replied_at: null,
+    created_at: "2026-12-12T09:00:00Z",
+    version: 1,
+    user_name: members[i % members.length].name,
+  })),
+  {
+    ...fixtureMyFeedback[1],
+    id: uuid(970),
+    status: "reviewing",
+    user_name: members[1].name,
+  },
+  { ...fixtureMyFeedback[0], id: uuid(971), user_name: members[2].name },
+];
 const onePage = <T>(items: T[]) => ({
   items,
   total: items.length,
@@ -479,6 +528,8 @@ export const fixtureData: WorkspaceData = {
   notices: onePage(fixtureNotices),
   notifications: onePage(fixtureNotifications),
   extensions: onePage(fixtureExtensions),
+  myFeedback: onePage(fixtureMyFeedback),
+  feedbackInbox: { ...onePage(fixtureFeedbackInbox), status: "new" },
   funds: {
     funds: fixtureFunds,
     totals: fixtureFundTotals,

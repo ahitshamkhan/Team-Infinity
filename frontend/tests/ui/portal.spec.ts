@@ -43,6 +43,8 @@ test.describe("Development presentation", () => {
       "notifications",
       "admin/notices",
       "admin/extensions",
+      "feedback",
+      "admin/feedback",
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });

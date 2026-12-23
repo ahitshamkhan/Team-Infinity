@@ -159,6 +159,8 @@ const notification = z
       "payment_recorded",
       "extension_decision",
       "extension_request",
+      "feedback_new",
+      "feedback_reply",
     ]),
     title: z.string(),
     body: z.string(),
@@ -185,6 +187,19 @@ const extension = z
     version: z.number().int(),
   })
   .strict();
+const feedback = z
+  .object({
+    id,
+    category: z.enum(["suggestion", "problem", "other"]),
+    message: z.string(),
+    status: z.enum(["new", "reviewing", "done"]),
+    reply: z.string().nullable(),
+    replied_at: z.string().nullable(),
+    created_at: z.string(),
+    version: z.number().int(),
+  })
+  .strict();
+const adminFeedback = feedback.extend({ user_name: z.string() }).strict();
 const registration = z
   .object({
     id,
@@ -327,6 +342,11 @@ export function parseResponse(
     /^\/admin\/extensions\/[^/]+\/decide$/.test(route)
   )
     schema = extension;
+  else if (route === "/me/feedback")
+    schema = method === "GET" ? page(feedback) : feedback;
+  else if (route === "/admin/feedback") schema = page(adminFeedback);
+  else if (/^\/admin\/feedback\/[^/]+\/update$/.test(route))
+    schema = adminFeedback;
   else if (route === "/members") schema = page(member);
   else if (route === "/groups") schema = z.array(group);
   else if (/^\/members\/[^/]+$/.test(route)) schema = member;

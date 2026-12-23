@@ -6,10 +6,12 @@ import { RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
+  AdminFeedbackView,
   Audience,
   AuditView,
   DuesView,
   ExtensionRequestView,
+  FeedbackView,
   NoticeView,
   FundsData,
   GroupView,
@@ -40,6 +42,7 @@ export const initialQuery: ViewQuery = {
   search: "",
   group: "",
   registrationStatus: "pending",
+  feedbackStatus: "new",
   operation: "",
   entityType: "",
   actorId: "",
@@ -77,6 +80,8 @@ const screensWithoutFunds: Screen[] = [
   "manage-members",
   "manage-groups",
   "notifications",
+  "feedback",
+  "feedback-inbox",
 ];
 const blankPage = <T,>(): PageResult<T> => ({
   items: [],
@@ -292,6 +297,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           myExtensions,
           extensions,
           pendingExtensions,
+          myFeedback,
+          feedbackInbox,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -346,6 +353,16 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
                 "/admin/extensions?status=pending&page_size=1",
               ).then((r) => r?.total)
             : Promise.resolve(undefined),
+          screen === "feedback"
+            ? optional<PageResult<FeedbackView>>(
+                `/me/feedback?page=${query.page}&page_size=25`,
+              )
+            : Promise.resolve(undefined),
+          admin && screen === "feedback-inbox"
+            ? optional<PageResult<AdminFeedbackView>>(
+                `/admin/feedback?status=${query.feedbackStatus}&page=${query.page}&page_size=25`,
+              ).then((r) => r && { ...r, status: query.feedbackStatus })
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -376,6 +393,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               myExtensions,
               extensions,
               pendingExtensions,
+              myFeedback,
+              feedbackInbox,
             },
           };
           readCacheSet(

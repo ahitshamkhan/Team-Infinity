@@ -155,7 +155,9 @@ export interface NotificationView {
     | "due_reminder"
     | "payment_recorded"
     | "extension_decision"
-    | "extension_request";
+    | "extension_request"
+    | "feedback_new"
+    | "feedback_reply";
   title: string;
   body: string;
   link: string | null;
@@ -177,6 +179,26 @@ export interface ExtensionRequestView {
   decision_note: string | null;
   created_at: string;
   version: number;
+}
+export type FeedbackCategory = "suggestion" | "problem" | "other";
+export type FeedbackStatus = "new" | "reviewing" | "done";
+export interface FeedbackView {
+  id: string;
+  category: FeedbackCategory;
+  message: string;
+  status: FeedbackStatus;
+  reply: string | null;
+  replied_at: string | null;
+  created_at: string;
+  version: number;
+}
+/** Administrator views add who sent it. */
+export interface AdminFeedbackView extends FeedbackView {
+  user_name: string;
+}
+/** One page of the administrator inbox, with the tab it was loaded for. */
+export interface FeedbackInbox extends PageResult<AdminFeedbackView> {
+  status: FeedbackStatus;
 }
 export interface SummaryView {
   currency: "PKR";
@@ -239,6 +261,10 @@ export interface WorkspaceData {
   extensions?: PageResult<ExtensionRequestView>;
   /** Pending extension requests, for the administrator sidebar badge. */
   pendingExtensions?: number;
+  /** The signed-in member's own feedback (feedback screen only). */
+  myFeedback?: PageResult<FeedbackView>;
+  /** Administrator feedback list (feedback inbox only). */
+  feedbackInbox?: FeedbackInbox;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -269,7 +295,9 @@ export type Screen =
   | "manage-funds"
   | "notifications"
   | "manage-notices"
-  | "extensions";
+  | "extensions"
+  | "feedback"
+  | "feedback-inbox";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -294,4 +322,6 @@ export const screenTitles: Record<Screen, string> = {
   notifications: "Notifications",
   "manage-notices": "Notice management",
   extensions: "Extension requests",
+  feedback: "Feedback",
+  "feedback-inbox": "Feedback inbox",
 };

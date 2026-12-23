@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type {
   Audience,
+  FeedbackStatus,
   Screen,
   SelfView,
   TransactionView,
@@ -68,6 +69,8 @@ import { UpcomingPurchasesCard } from "./upcoming-purchases";
 import { NotificationBell, NotificationsScreen } from "./notifications-ui";
 import { ManageNoticesPanel } from "./notice-admin";
 import { ExtensionsPanel } from "./extension-admin";
+import { FeedbackScreen } from "./feedback-ui";
+import { FeedbackInboxPanel } from "./feedback-admin";
 
 const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
@@ -76,6 +79,7 @@ export type ViewQuery = {
   search: string;
   group: string;
   registrationStatus: string;
+  feedbackStatus: FeedbackStatus;
   operation: string;
   entityType: string;
   actorId: string;
@@ -176,17 +180,21 @@ export function WorkspaceView({
                 ? "Post reminders about payments and purchases, and archive them when they are done."
                 : screen === "extensions"
                   ? "Review requests for more time to pay a fund."
-                  : screen === "members" || screen === "manage-members"
-                    ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-                    : screen === "groups" || screen === "manage-groups"
-                      ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-                      : screen === "approvals"
-                        ? "Review verified applicants and link each approved account to one authorized roster member."
-                        : screen === "audit"
-                          ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-                          : screen === "account"
-                            ? "Manage your password and sessions securely."
-                            : "Shared financial records, with original attribution and a traceable correction history.";
+                  : screen === "feedback"
+                    ? "Send feedback to the administrators and follow their replies."
+                    : screen === "feedback-inbox"
+                      ? "Feedback sent by members, with your status and reply."
+                      : screen === "members" || screen === "manage-members"
+                        ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                        : screen === "groups" || screen === "manage-groups"
+                          ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                          : screen === "approvals"
+                            ? "Review verified applicants and link each approved account to one authorized roster member."
+                            : screen === "audit"
+                              ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                              : screen === "account"
+                                ? "Manage your password and sessions securely."
+                                : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -902,6 +910,30 @@ export function WorkspaceView({
           )}
           preview={preview}
           onSaved={saved}
+        />
+      )}
+      {screen === "feedback" && (
+        <FeedbackScreen
+          mine={data.myFeedback}
+          page={query.page}
+          preview={preview}
+          onPage={(page) => update({ page })}
+          onSent={() => {
+            if (query.page > 1) update({ page: 1 });
+            saved("Feedback sent.");
+          }}
+          onRetry={onRefresh}
+        />
+      )}
+      {admin && screen === "feedback-inbox" && (
+        <FeedbackInboxPanel
+          inbox={data.feedbackInbox}
+          status={query.feedbackStatus}
+          page={query.page}
+          preview={preview}
+          onView={(feedbackStatus, page) => update({ feedbackStatus, page })}
+          onSaved={() => saved("Feedback updated.")}
+          onRetry={onRefresh}
         />
       )}
       {admin &&
