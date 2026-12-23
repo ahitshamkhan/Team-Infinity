@@ -41,6 +41,8 @@ async function PreviewContent({
     "/admin/feedback": "feedback-inbox",
     "/admin/roles": "roles",
     "/managed-groups": "managed-groups",
+    "/balance": "my-balance",
+    "/admin/balances": "member-balances",
   };
   const detail =
     segments.length === 2 &&

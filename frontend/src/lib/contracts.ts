@@ -266,6 +266,47 @@ export interface AuditView {
   before_values: Record<string, unknown> | null;
   after_values: Record<string, unknown> | null;
 }
+export interface BalanceFigures {
+  /** deposits + own money - shares. Negative: the member has to pay. */
+  balance: string;
+  deposits: string;
+  own_money: string;
+  shares: string;
+}
+export interface BalancePurchase {
+  id: string;
+  title: string;
+  business_date: string;
+  cost: string;
+  my_share: string;
+  my_paid: string;
+}
+/** The signed-in member's own balance. */
+export interface MyBalanceView extends BalanceFigures {
+  purchases: PageResult<BalancePurchase>;
+}
+export interface MemberBalanceRow extends BalanceFigures {
+  member_id: string;
+  name: string;
+  group_name: string;
+}
+/** Super admin only. */
+export interface AdminBalancesView {
+  members: MemberBalanceRow[];
+  totals: BalanceFigures;
+  /** Seats of the team that nobody has joined yet, and their shares. */
+  waiting: { count: number; shares: string };
+  team_fund_cash: string;
+}
+export type SplitKind = "everyone" | "group" | "members";
+/** Super admin only: current split and payers of one expense. */
+export interface ExpenseMoneyView {
+  kind: SplitKind;
+  divisor: number;
+  member_ids: string[];
+  group_id: string | null;
+  paid_by: { member_id: string; name: string; amount: string }[];
+}
 export interface PageResult<T> {
   items: T[];
   total: number;
@@ -305,6 +346,10 @@ export interface WorkspaceData {
   roles?: RolesView;
   /** "Groups I manage" page only. */
   managedGroups?: ManagedGroupView[];
+  /** Overview and the My balance page only. */
+  myBalance?: MyBalanceView;
+  /** Member balances page only. */
+  adminBalances?: AdminBalancesView;
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -339,7 +384,9 @@ export type Screen =
   | "feedback"
   | "feedback-inbox"
   | "roles"
-  | "managed-groups";
+  | "managed-groups"
+  | "my-balance"
+  | "member-balances";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -368,4 +415,6 @@ export const screenTitles: Record<Screen, string> = {
   "feedback-inbox": "Feedback inbox",
   roles: "Roles",
   "managed-groups": "Groups I manage",
+  "my-balance": "My balance",
+  "member-balances": "Member balances",
 };

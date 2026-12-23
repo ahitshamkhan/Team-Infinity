@@ -33,6 +33,7 @@ import {
 import { fundsApi } from "./funds-api";
 import { noticesApi } from "./notices-api";
 import { rolesApi } from "./roles-api";
+import { balancesApi } from "./balances-api";
 import { notify } from "./services/notifications";
 import type { Prisma } from "../generated/prisma/client";
 
@@ -64,6 +65,8 @@ export async function financeApi(c: Context, path: string) {
   if (notices) return notices;
   const roles = await rolesApi(c, path);
   if (roles) return roles;
+  const balances = await balancesApi(c, path);
+  if (balances) return balances;
   if (
     method === "POST" &&
     (path === "deposits" ||

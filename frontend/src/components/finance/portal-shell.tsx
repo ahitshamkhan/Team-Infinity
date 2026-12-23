@@ -12,6 +12,7 @@ import {
   Coins,
   Plus,
   Home,
+  Scale,
   Inbox,
   Layers3,
   LayoutDashboard,
@@ -51,6 +52,7 @@ const shared = [
   { href: "/members", title: "Members", icon: Users },
   { href: "/groups", title: "Groups", icon: Layers3 },
   { href: "/funds", title: "Funds", icon: Wallet },
+  { href: "/balance", title: "My balance", icon: Scale },
   { href: "/deposits", title: "Deposits", icon: ArrowDownLeft },
   { href: "/expenses", title: "Expenses", icon: ArrowUpRight },
   { href: "/ledger", title: "Transaction ledger", icon: BookOpen },
@@ -63,6 +65,7 @@ const admin = [
   { href: "/admin/deposits", title: "Record deposit", icon: Wallet },
   { href: "/admin/expenses", title: "Record expense", icon: ArrowUpRight },
   { href: "/admin/funds", title: "Manage funds", icon: Coins },
+  { href: "/admin/balances", title: "Member balances", icon: Scale },
   { href: "/admin/notices", title: "Manage notices", icon: Megaphone },
   {
     href: "/admin/extensions",

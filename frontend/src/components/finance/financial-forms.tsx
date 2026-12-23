@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
   Ban,
@@ -9,6 +9,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import type {
+  ExpenseMoneyView,
   FundView,
   GroupView,
   MemberView,
@@ -20,6 +21,16 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, IconBadge } from "./primitives";
+import { TEAM_SIZE } from "@/lib/team";
+import {
+  MoneySplitFields,
+  draftError,
+  draftFrom,
+  emptyDraft,
+  payerPayload,
+  splitPayload,
+  type MoneyDraft,
+} from "./split-controls";
 function ErrorBanner({ message }: { message: string }) {
   return (
     <p
@@ -145,6 +156,32 @@ export function FinancialForm({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const localAttempt = useRef<WriteAttempt>(newAttempt());
+  const [amount, setAmount] = useState(original?.amount ?? "");
+  // A correction starts from what was saved. Until that arrives there is no draft,
+  // and a request without these fields keeps the original's split and payers.
+  const loadFrom =
+    kind === "expense" && original && !preview ? original.id : null;
+  const [draft, setDraft] = useState<MoneyDraft | null>(
+    loadFrom ? null : emptyDraft(),
+  );
+  const [draftLoad, setDraftLoad] = useState<"loading" | "failed" | "done">(
+    loadFrom ? "loading" : "done",
+  );
+  useEffect(() => {
+    if (!loadFrom) return;
+    const abort = new AbortController();
+    api<ExpenseMoneyView>(`/admin/expenses/${loadFrom}/split`, {
+      signal: abort.signal,
+    })
+      .then((view) => {
+        setDraft(draftFrom(view));
+        setDraftLoad("done");
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setDraftLoad("failed");
+      });
+    return () => abort.abort();
+  }, [loadFrom]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -172,6 +209,12 @@ export function FinancialForm({
       );
       return;
     }
+    const moneyProblem =
+      kind === "expense" && draft ? draftError(draft, get("amount")) : "";
+    if (moneyProblem) {
+      setError(moneyProblem);
+      return;
+    }
     if (preview) {
       setError(
         "Preview only. No transaction was saved. Connect the secure API to record financial changes.",
@@ -197,6 +240,9 @@ export function FinancialForm({
             group_id: category === "group" ? get("group_id") : null,
             associated_member_id: get("member_id") || null,
             description: get("description"),
+            ...(draft
+              ? { split: splitPayload(draft), paid_by: payerPayload(draft) }
+              : {}),
           };
     const body = JSON.stringify(
       mode === "replace" ? { reason, replacement: payload } : payload,
@@ -224,6 +270,8 @@ export function FinancialForm({
       attempt.body = "";
       attempt.uncertain = false;
       form.reset();
+      setAmount("");
+      setDraft(emptyDraft());
       setSuccess("Transaction recorded.");
       onSaved();
     } catch (err) {
@@ -248,7 +296,7 @@ export function FinancialForm({
           <p className="text-sm leading-6 text-muted-foreground sm:col-span-2">
             {kind === "deposit"
               ? "Confirm receipt in your external bank or payment account before recording a deposit."
-              : "Verify the expense evidence externally. Expenses reduce the collective fund, not individual contributions."}
+              : "Verify the expense evidence externally. The team fund pays what members did not pay themselves, and each share counts against member balances."}
           </p>
           {kind === "expense" && (
             <Field id={fieldId("title")} label="Expense title">
@@ -305,7 +353,7 @@ export function FinancialForm({
               <Field
                 id={fieldId("member_id")}
                 label="Associated member (optional)"
-                hint="Context only. This does not allocate expenses to the member."
+                hint="Context only. Shares are set under Divide between."
               >
                 <MemberSelect
                   id={fieldId("member_id")}
@@ -344,6 +392,7 @@ export function FinancialForm({
               required
               pattern="[0-9]+(\.[0-9]{1,2})?"
               defaultValue={original?.amount}
+              onChange={(e) => setAmount(e.target.value)}
               aria-invalid={amountError || undefined}
             />
           </Field>
@@ -359,6 +408,30 @@ export function FinancialForm({
               defaultValue={original?.business_date || businessToday()}
             />
           </Field>
+          {kind === "expense" && draft && (
+            <MoneySplitFields
+              idPrefix={formId}
+              amount={amount}
+              draft={draft}
+              onChange={setDraft}
+              people={members.map((m) => ({
+                id: m.id,
+                name: m.name,
+                groupId: m.current_group.id,
+              }))}
+              groups={groups}
+              everyone={Math.max(TEAM_SIZE, members.length)}
+              everyoneLabel={`Everyone (${Math.max(TEAM_SIZE, members.length)})`}
+              fundName="Team fund"
+            />
+          )}
+          {draftLoad !== "done" && (
+            <p role="status" className="text-sm sm:col-span-2">
+              {draftLoad === "loading"
+                ? "Loading who paid and how it was divided…"
+                : "Who paid and the split could not be loaded. The replacement keeps them as they were."}
+            </p>
+          )}
           <div className="sm:col-span-2">
             <Field id={fieldId("description")} label="Description">
               <Textarea
@@ -391,7 +464,7 @@ export function FinancialForm({
           <div className="flex flex-wrap justify-end gap-2.5 sm:col-span-2">
             <Button
               type="submit"
-              disabled={busy}
+              disabled={busy || draftLoad === "loading"}
               className="max-w-full py-2 whitespace-normal"
             >
               {busy && <Spinner />}

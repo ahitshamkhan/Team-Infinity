@@ -49,6 +49,8 @@ model Member {
   fundMemberships FundMember[]
   extensionRequests ExtensionRequest[]
   leadsGroup      Group?           @relation("GroupTeamLead")
+  splitShares     ExpenseSplitMember[]
+  expensePayments ExpensePayer[]
 
   @@index([groupId])
   @@map("members")
@@ -207,6 +209,9 @@ model Transaction {
 
   replaces   Transaction? @relation("TransactionReplacement", fields: [replacesId], references: [id], onDelete: Restrict)
   replacedBy Transaction? @relation("TransactionReplacement")
+
+  split  ExpenseSplit?
+  payers ExpensePayer[]
 
   @@index([businessDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   @@index([recordedBy])
@@ -438,4 +443,48 @@ model Feedback {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("feedback")
+}
+
+// ======================================================
+// 18. EXPENSE SPLITS AND OWN-MONEY PAYERS (insert only)
+// ======================================================
+
+/// No row means: everyone, divisor 26, paid by the team fund.
+model ExpenseSplit {
+  transactionId String @id @map("transaction_id") @db.Uuid
+  kind          String @db.VarChar(8)
+  divisor       Int
+
+  transaction Transaction          @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members     ExpenseSplitMember[]
+
+  @@map("expense_splits")
+}
+
+/// Kinds "group" and "members" only.
+model ExpenseSplitMember {
+  transactionId String @map("transaction_id") @db.Uuid
+  memberId      String @map("member_id") @db.Uuid
+  seat          Int
+
+  split  ExpenseSplit @relation(fields: [transactionId], references: [transactionId], onDelete: Restrict, onUpdate: Restrict)
+  member Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([transactionId, memberId])
+  @@unique([transactionId, seat])
+  @@index([memberId])
+  @@map("expense_split_members")
+}
+
+model ExpensePayer {
+  transactionId String  @map("transaction_id") @db.Uuid
+  memberId      String  @map("member_id") @db.Uuid
+  amount        Decimal @db.Decimal(14, 2)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  member      Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@id([transactionId, memberId])
+  @@index([memberId])
+  @@map("expense_payers")
 }

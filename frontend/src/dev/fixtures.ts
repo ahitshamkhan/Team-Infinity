@@ -14,6 +14,8 @@ import type {
   AdminFeedbackView,
   FeedbackView,
   ManagedGroupView,
+  MyBalanceView,
+  AdminBalancesView,
   RolesView,
 } from "@/lib/contracts";
 const uuid = (n: number) =>
@@ -576,7 +578,53 @@ const onePage = <T>(items: T[]) => ({
   page: 1,
   page_size: 25,
 });
+// A 2,600 purchase shared by 26: Member 01 paid 1,000 and Member 02 paid 600 of it.
+// Members 03 to 06 have not deposited.
+const balanceRows = members.map((m, i) => ({
+  member_id: m.id,
+  name: m.name,
+  group_name: m.current_group.name,
+  balance:
+    i === 0 ? "1400.00" : i === 1 ? "1000.00" : i < 6 ? "-100.00" : "400.00",
+  deposits: i > 1 && i < 6 ? "0.00" : "500.00",
+  own_money: i === 0 ? "1000.00" : i === 1 ? "600.00" : "0.00",
+  shares: "100.00",
+}));
+export const fixtureMyBalance: MyBalanceView = {
+  balance: "1400.00",
+  deposits: "500.00",
+  own_money: "1000.00",
+  shares: "100.00",
+  purchases: {
+    items: [
+      {
+        id: uuid(301),
+        title: "Sample shared equipment",
+        business_date: "2026-11-23",
+        cost: "2600.00",
+        my_share: "100.00",
+        my_paid: "1000.00",
+      },
+    ],
+    total: 1,
+    page: 1,
+    page_size: 25,
+  },
+};
+export const fixtureAdminBalances: AdminBalancesView = {
+  members: balanceRows,
+  totals: {
+    balance: "10000.00",
+    deposits: "11000.00",
+    own_money: "1600.00",
+    shares: "2600.00",
+  },
+  waiting: { count: 0, shares: "0.00" },
+  team_fund_cash: "10000.00",
+};
 export const fixtureData: WorkspaceData = {
+  myBalance: fixtureMyBalance,
+  adminBalances: fixtureAdminBalances,
   notices: onePage(fixtureNotices),
   notifications: onePage(fixtureNotifications),
   extensions: onePage(fixtureExtensions),

@@ -85,29 +85,42 @@ const toInput = (f: FundRow): FundInput => ({
 
 /** Loads everything the Excel-style tables need inside one snapshot and computes them. */
 export async function loadFundTable(tx: Tx): Promise<FundTableX> {
-  const [funds, roster, deposits, expenses, extensions] = await Promise.all([
-    tx.fund.findMany({ include: { members: { select: { memberId: true } } } }),
-    tx.member.findMany({ select: { id: true, name: true } }),
-    tx.transaction.groupBy({
-      by: ["fundId", "memberId"],
-      where: { kind: "deposit", status: "active", memberId: { not: null } },
-      _sum: { amount: true },
-    }),
-    tx.transaction.groupBy({
-      by: ["fundId"],
-      where: { kind: "expense", status: "active" },
-      _sum: { amount: true },
-    }),
-    tx.extensionRequest.findMany({
-      select: {
-        memberId: true,
-        fundId: true,
-        status: true,
-        requestedDate: true,
-        createdAt: true,
-      },
-    }),
-  ]);
+  const [funds, roster, deposits, expenses, extensions, ownMoney] =
+    await Promise.all([
+      tx.fund.findMany({
+        include: { members: { select: { memberId: true } } },
+      }),
+      tx.member.findMany({ select: { id: true, name: true } }),
+      tx.transaction.groupBy({
+        by: ["fundId", "memberId"],
+        where: { kind: "deposit", status: "active", memberId: { not: null } },
+        _sum: { amount: true },
+      }),
+      tx.transaction.groupBy({
+        by: ["fundId"],
+        where: { kind: "expense", status: "active" },
+        _sum: { amount: true },
+      }),
+      tx.extensionRequest.findMany({
+        select: {
+          memberId: true,
+          fundId: true,
+          status: true,
+          requestedDate: true,
+          createdAt: true,
+        },
+      }),
+      tx.expensePayer.findMany({
+        where: { transaction: { status: "active" } },
+        select: { amount: true, transaction: { select: { fundId: true } } },
+      }),
+    ]);
+  // A fund spends only what members did not pay with their own money.
+  const own = new Map<string | null, Prisma.Decimal>();
+  for (const p of ownMoney) {
+    const fundId = p.transaction.fundId;
+    own.set(fundId, (own.get(fundId) ?? new Prisma.Decimal(0)).plus(p.amount));
+  }
   const table = computeFundTable({
     funds: funds.map(toInput),
     roster,
@@ -118,7 +131,9 @@ export async function loadFundTable(tx: Tx): Promise<FundTableX> {
     })),
     expenses: expenses.map((e) => ({
       fundId: e.fundId,
-      amount: e._sum.amount ?? new Prisma.Decimal(0),
+      amount: (e._sum.amount ?? new Prisma.Decimal(0)).minus(
+        own.get(e.fundId) ?? 0,
+      ),
     })),
   });
   const byKey = new Map<string, typeof extensions>();

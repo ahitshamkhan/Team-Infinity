@@ -73,6 +73,11 @@ import { ExtensionsPanel } from "./extension-admin";
 import { FeedbackScreen } from "./feedback-ui";
 import { FeedbackInboxPanel } from "./feedback-admin";
 import { ManagedGroupsScreen, RolesPanel } from "./roles-ui";
+import {
+  MemberBalancesScreen,
+  MyBalanceCard,
+  MyBalanceScreen,
+} from "./balance-screens";
 
 const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
@@ -200,17 +205,23 @@ export function WorkspaceView({
                         ? "Choose the two group admins and a team lead for each group."
                         : screen === "managed-groups"
                           ? "The groups in your care, with their team lead and members."
-                          : screen === "members" || screen === "manage-members"
-                            ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-                            : screen === "groups" || screen === "manage-groups"
-                              ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-                              : screen === "approvals"
-                                ? "Review verified applicants and link each approved account to one authorized roster member."
-                                : screen === "audit"
-                                  ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-                                  : screen === "account"
-                                    ? "Manage your password and sessions securely."
-                                    : "Shared financial records, with original attribution and a traceable correction history.";
+                          : screen === "my-balance"
+                            ? "What you have left, or need to pay, after your share of team purchases."
+                            : screen === "member-balances"
+                              ? "What every member has left or needs to pay."
+                              : screen === "members" ||
+                                  screen === "manage-members"
+                                ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                                : screen === "groups" ||
+                                    screen === "manage-groups"
+                                  ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                                  : screen === "approvals"
+                                    ? "Review verified applicants and link each approved account to one authorized roster member."
+                                    : screen === "audit"
+                                      ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                                      : screen === "account"
+                                        ? "Manage your password and sessions securely."
+                                        : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -307,7 +318,7 @@ export function WorkspaceView({
       <SummaryCard
         label="Collective balance"
         value={data.summary.collective_balance}
-        note="Deposits minus expenses"
+        note="Deposits minus expenses paid by the team fund"
         icon={Wallet}
         featured
       />
@@ -481,6 +492,9 @@ export function WorkspaceView({
           <NoticeCards data={data} memberId={profile.member_id} />
           {greetingRow}
           {metrics}
+          {screen === "overview" && data.myBalance && (
+            <MyBalanceCard balance={data.myBalance} href={href} />
+          )}
           {screen === "admin" && (
             <Panel
               title="Administration"
@@ -966,6 +980,16 @@ export function WorkspaceView({
         data.managedGroups && (
           <ManagedGroupsScreen groups={data.managedGroups} href={href} />
         )}
+      {screen === "my-balance" && data.myBalance && (
+        <MyBalanceScreen
+          balance={data.myBalance}
+          page={query.page}
+          onPage={(page) => update({ page })}
+        />
+      )}
+      {admin && screen === "member-balances" && data.adminBalances && (
+        <MemberBalancesScreen data={data.adminBalances} preview={preview} />
+      )}
       {admin && screen === "feedback-inbox" && (
         <FeedbackInboxPanel
           inbox={data.feedbackInbox}
@@ -997,6 +1021,8 @@ export function WorkspaceView({
         screen !== "notifications" &&
         screen !== "manage-notices" &&
         screen !== "extensions" &&
+        screen !== "my-balance" &&
+        screen !== "member-balances" &&
         history}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">

@@ -282,6 +282,59 @@ const page = (schema: z.ZodType) =>
       page_size: z.number().int().positive().max(100),
     })
     .strict();
+const figures = {
+  balance: amount,
+  deposits: amount,
+  own_money: amount,
+  shares: amount,
+};
+const myBalance = z
+  .object({
+    ...figures,
+    purchases: page(
+      z
+        .object({
+          id,
+          title: z.string(),
+          business_date: z.string(),
+          cost: amount,
+          my_share: amount,
+          my_paid: amount,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+const adminBalances = z
+  .object({
+    members: z.array(
+      z
+        .object({
+          member_id: id,
+          name: z.string(),
+          group_name: z.string(),
+          ...figures,
+        })
+        .strict(),
+    ),
+    totals: z.object(figures).strict(),
+    waiting: z
+      .object({ count: z.number().int().nonnegative(), shares: amount })
+      .strict(),
+    team_fund_cash: amount,
+  })
+  .strict();
+const expenseMoney = z
+  .object({
+    kind: z.enum(["everyone", "group", "members"]),
+    divisor: z.number().int().positive(),
+    member_ids: z.array(id),
+    group_id: id.nullable(),
+    paid_by: z.array(
+      z.object({ member_id: id, name: z.string(), amount }).strict(),
+    ),
+  })
+  .strict();
 export function parseResponse(
   path: string,
   method: string,
@@ -393,6 +446,10 @@ export function parseResponse(
     /^\/admin\/roles\/(group-admins|team-leads)\/[^/]+$/.test(route)
   )
     schema = roles;
+  else if (route === "/me/balance") schema = myBalance;
+  else if (route === "/admin/balances") schema = adminBalances;
+  else if (/^\/admin\/expenses\/[^/]+\/split$/.test(route))
+    schema = expenseMoney;
   else if (route === "/group-admin/groups") schema = z.array(managedGroup);
   else if (route === "/admin/feedback") schema = page(adminFeedback);
   else if (/^\/admin\/feedback\/[^/]+\/update$/.test(route))

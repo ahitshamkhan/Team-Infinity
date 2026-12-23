@@ -6,6 +6,7 @@ import { RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import type {
+  AdminBalancesView,
   AdminFeedbackView,
   Audience,
   AuditView,
@@ -17,6 +18,7 @@ import type {
   GroupView,
   ManagedGroupView,
   MemberView,
+  MyBalanceView,
   PageResult,
   PeopleDuesData,
   RegistrationView,
@@ -86,6 +88,8 @@ const screensWithoutFunds: Screen[] = [
   "feedback-inbox",
   "roles",
   "managed-groups",
+  "my-balance",
+  "member-balances",
 ];
 const NO_ADMIN_ACCESS = "You do not have administrator access to this page.";
 const NO_GROUP_ADMIN_ACCESS = "Only group admins can open this page.";
@@ -309,6 +313,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           feedbackInbox,
           roles,
           managedGroups,
+          myBalance,
+          adminBalances,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
@@ -379,6 +385,17 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           screen === "managed-groups"
             ? read<ManagedGroupView[]>("/group-admin/groups")
             : Promise.resolve(undefined),
+          // The overview card needs only the figures, not the purchase list.
+          screen === "overview"
+            ? optional<MyBalanceView>("/me/balance?page_size=1")
+            : screen === "my-balance"
+              ? read<MyBalanceView>(
+                  `/me/balance?page=${query.page}&page_size=25`,
+                )
+              : Promise.resolve(undefined),
+          admin && screen === "member-balances"
+            ? read<AdminBalancesView>("/admin/balances")
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -413,6 +430,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               feedbackInbox,
               roles,
               managedGroups,
+              myBalance,
+              adminBalances,
             },
           };
           readCacheSet(

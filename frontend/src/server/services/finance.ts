@@ -7,12 +7,15 @@ import { AppError } from "../errors/app-error";
 import { audit, authority, avatarUrl } from "./identity";
 import { assertFundUsable } from "./funds";
 import { notify } from "./notifications";
+import {
+  amountSchema,
+  ownMoneyTotal,
+  payersSchema,
+  saveExpenseMoney,
+  splitSchema,
+} from "./expense-money";
 
-export const amountSchema = z
-  .string()
-  .regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/)
-  .refine((s) => new Prisma.Decimal(s).gt(0), "Amount must be positive")
-  .transform((s) => new Prisma.Decimal(s).toFixed(2));
+export { amountSchema };
 export const dateSchema = z.iso.date();
 const description = z.string().trim().min(1).max(1000);
 export const depositSchema = z
@@ -34,6 +37,9 @@ export const expenseSchema = z
     group_id: z.uuid().nullable().optional(),
     associated_member_id: z.uuid().nullable().optional(),
     description,
+    /** Members who used their own money; the team fund pays the rest. */
+    paid_by: payersSchema.optional(),
+    split: splitSchema.optional(),
   })
   .strict()
   .refine(
@@ -69,7 +75,13 @@ export async function assertNonNegativeBalance(tx: Tx) {
     if (row.kind === "deposit") deposits = deposits.plus(amount);
     else expenses = expenses.plus(amount);
   }
-  if (deposits.minus(expenses).lt(0)) {
+  // The team fund pays only what members did not pay themselves.
+  if (
+    deposits
+      .minus(expenses)
+      .plus(await ownMoneyTotal(tx))
+      .lt(0)
+  ) {
     throw AppError.conflict(
       "INSUFFICIENT_FUNDS",
       "Collective balance cannot become negative.",
@@ -131,7 +143,10 @@ export async function summary(tx: Tx) {
     currency: "PKR",
     total_deposits: deposits.toFixed(2),
     total_expenses: expenses.toFixed(2),
-    collective_balance: deposits.minus(expenses).toFixed(2),
+    collective_balance: deposits
+      .minus(expenses)
+      .plus(await ownMoneyTotal(tx))
+      .toFixed(2),
     collective_category_expenses: collective.toFixed(2),
     member_count: await tx.member.count(),
     group_count: await tx.group.count(),
@@ -330,7 +345,7 @@ async function insertExpense(
     : null;
   if (input.associated_member_id && !member) throw AppError.notFound();
   const fund = await assertFundUsable(tx, input.fund_id, original?.fundId);
-  return tx.transaction.create({
+  const row = await tx.transaction.create({
     include: { fund: { select: { name: true } } },
     data: {
       id: randomUUID(),
@@ -352,6 +367,14 @@ async function insertExpense(
       replacesId: original?.id,
     },
   });
+  const money = await saveExpenseMoney(
+    tx,
+    row.id,
+    row.amount,
+    input,
+    original?.id,
+  );
+  return { row, money };
 }
 export async function financialWrite(
   sessionId: string,
@@ -432,7 +455,11 @@ export async function financialWrite(
           },
         ]);
     } else if (operation === "expense") {
-      const row = await insertExpense(tx, a.user, expenseSchema.parse(input));
+      const { row, money } = await insertExpense(
+        tx,
+        a.user,
+        expenseSchema.parse(input),
+      );
       await assertNonNegativeBalance(tx);
       responseBody = transactionView(row);
       await audit(
@@ -443,7 +470,7 @@ export async function financialWrite(
         row.id,
         requestId,
         undefined,
-        responseBody,
+        { ...transactionView(row), ...money },
       );
     } else {
       const original = await tx.transaction.findUnique({
@@ -482,20 +509,22 @@ export async function financialWrite(
         correction.reason,
       );
       if (operation === "replace") {
-        const replacement =
-          original.kind === "deposit"
-            ? await insertDeposit(
-                tx,
-                a.user,
-                depositSchema.parse(correction.replacement),
-                original,
-              )
-            : await insertExpense(
-                tx,
-                a.user,
-                expenseSchema.parse(correction.replacement),
-                original,
-              );
+        let replacement;
+        let money = {};
+        if (original.kind === "deposit")
+          replacement = await insertDeposit(
+            tx,
+            a.user,
+            depositSchema.parse(correction.replacement),
+            original,
+          );
+        else
+          ({ row: replacement, money } = await insertExpense(
+            tx,
+            a.user,
+            expenseSchema.parse(correction.replacement),
+            original,
+          ));
         await assertNonNegativeBalance(tx);
         await audit(
           tx,
@@ -505,7 +534,7 @@ export async function financialWrite(
           replacement.id,
           requestId,
           undefined,
-          transactionView(replacement),
+          { ...transactionView(replacement), ...money },
           correction.reason,
         );
         responseBody = {
