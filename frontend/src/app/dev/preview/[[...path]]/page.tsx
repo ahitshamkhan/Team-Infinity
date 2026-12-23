@@ -37,6 +37,8 @@ async function PreviewContent({
     "/notifications": "notifications",
     "/admin/notices": "manage-notices",
     "/admin/extensions": "extensions",
+    "/feedback": "feedback",
+    "/admin/feedback": "feedback-inbox",
   };
   const detail =
     segments.length === 2 &&

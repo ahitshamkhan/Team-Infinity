@@ -90,6 +90,15 @@ export function PreviewWorkspace({
         transactions: page(rows),
         registrations: page(registrations),
         audits: page(audits),
+        myFeedback: page(data.myFeedback?.items ?? []),
+        feedbackInbox: {
+          ...page(
+            (data.feedbackInbox?.items ?? []).filter(
+              (f) => f.status === query.feedbackStatus,
+            ),
+          ),
+          status: query.feedbackStatus,
+        },
       }}
       profile={
         audience === "admin"

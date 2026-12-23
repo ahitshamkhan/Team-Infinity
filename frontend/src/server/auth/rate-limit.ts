@@ -108,6 +108,9 @@ export const RATE_LIMITS = {
   extensionWrite: {
     account: { prefix: "ext:acct", maxCount: 10, windowSeconds: 3600 },
   },
+  feedbackWrite: {
+    account: { prefix: "fb:acct", maxCount: 10, windowSeconds: 3600 },
+  },
   notificationWrite: {
     account: { prefix: "notif:acct", maxCount: 120, windowSeconds: 900 },
   },

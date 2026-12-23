@@ -26,6 +26,16 @@ import {
   requestExtension,
   requestExtensionSchema,
 } from "./services/extensions";
+import {
+  feedbackQuerySchema,
+  listFeedback,
+  listMyFeedback,
+  myFeedbackQuerySchema,
+  sendFeedback,
+  sendFeedbackSchema,
+  updateFeedback,
+  updateFeedbackSchema,
+} from "./services/feedback";
 import { emptySchema } from "./http";
 import { assertCronAuthorized, runReminders } from "./services/reminders";
 
@@ -33,7 +43,7 @@ const query = (c: Context) =>
   Object.fromEntries(c.request.nextUrl.searchParams);
 const idAt = (path: string, i: number) => uuid.parse(path.split("/")[i]);
 
-/** Notices, notifications and extension routes. Returns null when the path is not one of them. */
+/** Notices, notifications, extension and feedback routes. Returns null when the path is not one of them. */
 export async function noticesApi(c: Context, path: string) {
   const method = c.request.method;
   if (method === "GET") {
@@ -73,6 +83,16 @@ export async function noticesApi(c: Context, path: string) {
       await authorized(c, "admin");
       return json(await listExtensions(extensionQuerySchema.parse(query(c))));
     }
+    if (path === "me/feedback") {
+      const a = await authorized(c, "member");
+      return json(
+        await listMyFeedback(a.user.id, myFeedbackQuerySchema.parse(query(c))),
+      );
+    }
+    if (path === "admin/feedback") {
+      await authorized(c, "admin");
+      return json(await listFeedback(feedbackQuerySchema.parse(query(c))));
+    }
     return null;
   }
   if (method === "POST") {
@@ -111,6 +131,18 @@ export async function noticesApi(c: Context, path: string) {
       const input = await body(c, decideExtensionSchema);
       return json(
         await decideExtension(a.session.id, idAt(path, 2), input, c.requestId),
+      );
+    }
+    if (path === "me/feedback") {
+      const a = await authorized(c, "member");
+      const input = await body(c, sendFeedbackSchema);
+      return json(await sendFeedback(a.session.id, input, c.requestId), 201);
+    }
+    if (/^admin\/feedback\/[^/]+\/update$/.test(path)) {
+      const a = await authorized(c, "admin");
+      const input = await body(c, updateFeedbackSchema);
+      return json(
+        await updateFeedback(a.session.id, idAt(path, 2), input, c.requestId),
       );
     }
     return null;

@@ -100,6 +100,8 @@ model User {
   notifications        Notification[]
   extensionRequests    ExtensionRequest[]       @relation("ExtensionRequester")
   decidedExtensions    ExtensionRequest[]       @relation("ExtensionDecider")
+  sentFeedback         Feedback[]               @relation("FeedbackSender")
+  repliedFeedback      Feedback[]               @relation("FeedbackReplier")
 
   @@index([status, createdAt, id])
   @@map("users")
@@ -405,4 +407,28 @@ model ExtensionRequest {
   @@index([memberId, fundId])
   @@index([userId])
   @@map("extension_requests")
+}
+
+// ======================================================
+// 17. FEEDBACK
+// ======================================================
+
+model Feedback {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  category  String    @db.VarChar(12)
+  message   String    @db.VarChar(1000)
+  status    String    @default("new") @db.VarChar(10)
+  reply     String?   @db.VarChar(500)
+  repliedBy String?   @map("replied_by") @db.Uuid
+  repliedAt DateTime? @map("replied_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  version   Int       @default(1)
+
+  user    User  @relation("FeedbackSender", fields: [userId], references: [id], onDelete: Restrict)
+  replier User? @relation("FeedbackReplier", fields: [repliedBy], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("feedback")
 }

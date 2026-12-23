@@ -18,7 +18,9 @@ export type NotificationType =
   | "due_reminder"
   | "payment_recorded"
   | "extension_decision"
-  | "extension_request";
+  | "extension_request"
+  | "feedback_new"
+  | "feedback_reply";
 export interface NewNotification {
   userId: string;
   type: NotificationType;
