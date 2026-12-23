@@ -57,7 +57,7 @@ export function ApprovalTable({
             ))}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-t [&>tr]:border-[#eff2f0] [&>tr:hover]:bg-[#f7faf8]">
+        <tbody className="[&>tr]:border-t [&>tr]:border-line [&>tr:hover]:bg-row-hover">
           {rows.map((r) => (
             <tr key={r.id}>
               <td className="min-w-56 px-[22px] py-3.5">
@@ -271,7 +271,7 @@ function SnapshotCard({
   const rows = entries.length > 0 ? entries : Object.entries(data);
 
   return (
-    <dl className="divide-y divide-[#e9eeeb] rounded-2xl bg-background">
+    <dl className="divide-y divide-hover-strong rounded-2xl bg-background">
       {rows.map(([key, val]) => (
         <div
           key={key}
@@ -409,7 +409,7 @@ export function AuditTable({ rows }: { rows: AuditView[] }) {
             <li key={r.id} className="group relative flex gap-3.5 py-2.5">
               <span
                 aria-hidden
-                className="absolute top-[58px] -bottom-1.5 left-[21px] w-0.5 bg-[#edf0ee] group-last:hidden"
+                className="absolute top-[58px] -bottom-1.5 left-[21px] w-0.5 bg-line-soft group-last:hidden"
               />
               <IconBadge icon={badge.icon} tone={badge.tone} size={44} />
               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">

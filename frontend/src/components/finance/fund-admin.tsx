@@ -110,7 +110,7 @@ export function ManageFundsPanel({
               </thead>
               <tbody>
                 {funds.map((f) => (
-                  <tr key={f.id} className="border-t border-[#eff2f0]">
+                  <tr key={f.id} className="border-t border-line">
                     <td className={`${TD} tabular-nums text-muted-foreground`}>
                       {f.sort_order}
                     </td>

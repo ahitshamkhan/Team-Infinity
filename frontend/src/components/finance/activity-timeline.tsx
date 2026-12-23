@@ -61,7 +61,7 @@ export function ActivityTimeline({
             {i < rows.length - 1 && (
               <span
                 aria-hidden
-                className="absolute top-[52px] -bottom-1.5 left-[21px] w-0.5 bg-[#edf0ee]"
+                className="absolute top-[52px] -bottom-1.5 left-[21px] w-0.5 bg-line-soft"
               />
             )}
             {!voided && member?.avatar_url ? (

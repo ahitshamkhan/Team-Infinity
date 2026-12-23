@@ -111,7 +111,7 @@ export function ManageNoticesPanel({
               </thead>
               <tbody>
                 {notices.items.map((n) => (
-                  <tr key={n.id} className="border-t border-[#eff2f0]">
+                  <tr key={n.id} className="border-t border-line">
                     <th
                       scope="row"
                       className={`${TD} min-w-[220px] text-left text-[15px] font-bold`}

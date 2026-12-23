@@ -86,7 +86,7 @@ export function ExtensionsPanel({
                 setTab(t);
                 setPage(1);
               }}
-              className={`min-h-11 rounded-full px-5 text-sm font-bold ${tab === t ? "bg-primary text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}
+              className={`min-h-11 rounded-full px-5 text-sm font-bold ${tab === t ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}
             >
               {t === "pending" ? "Pending" : "History"}
             </button>
@@ -130,10 +130,7 @@ export function ExtensionsPanel({
                   const due = fundOf(r.fund_id)?.due_at;
                   const owed = owedOf(r);
                   return (
-                    <tr
-                      key={r.id}
-                      className="border-t border-[#eff2f0] align-top"
-                    >
+                    <tr key={r.id} className="border-t border-line align-top">
                       <th
                         scope="row"
                         className={`${TD} min-w-[180px] text-left`}

@@ -149,7 +149,7 @@ export function FundSummaryTable({
           {funds.map((f) => (
             <tr
               key={f.id}
-              className="border-t border-[#eff2f0] transition-colors hover:bg-[#f7faf8]"
+              className="border-t border-line transition-colors hover:bg-row-hover"
             >
               <th scope="row" className={`${TD} min-w-52 text-left`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ export function FundSummaryTable({
                 <Link
                   href={href(`/funds/${f.id}`)}
                   aria-label={`Open ${f.name}`}
-                  className="inline-flex size-11 items-center justify-center rounded-full text-faint hover:bg-[#eef3f0] hover:text-foreground"
+                  className="inline-flex size-11 items-center justify-center rounded-full text-faint hover:bg-hover hover:text-foreground"
                 >
                   <ChevronRight aria-hidden className="size-[18px]" />
                 </Link>
@@ -207,7 +207,7 @@ export function FundSummaryTable({
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t-2 border-[#dde3e0] bg-[#f7faf8]">
+          <tr className="border-t-2 border-line-strong bg-row-hover">
             <th scope="row" className={`${TD} text-left font-extrabold`}>
               TOTAL
             </th>
@@ -285,7 +285,7 @@ export function FundPeopleTable({
         </thead>
         <tbody>
           {people.map((p) => (
-            <tr key={p.member_id} className="border-t border-[#eff2f0]">
+            <tr key={p.member_id} className="border-t border-line">
               <th scope="row" className={`${TD} text-left`}>
                 <Link
                   href={href(`/members/${p.member_id}`)}
@@ -327,7 +327,7 @@ export function PeopleDuesTable({
       <EmptyState title="No people found" description="Try a different name." />
     );
   const sticky =
-    "sticky left-0 z-10 bg-card shadow-[1px_0_0_#eff2f0] min-w-44 text-left";
+    "sticky left-0 z-10 bg-card shadow-[1px_0_0_var(--line)] min-w-44 text-left";
   return (
     <div className="relative max-w-full overflow-x-auto">
       <table className="w-full text-left">
@@ -356,7 +356,7 @@ export function PeopleDuesTable({
         </thead>
         <tbody>
           {people.map((p) => (
-            <tr key={p.member_id} className="group border-t border-[#eff2f0]">
+            <tr key={p.member_id} className="group border-t border-line">
               <th scope="row" className={`${TD} ${sticky}`}>
                 <Link
                   href={href(`/members/${p.member_id}`)}

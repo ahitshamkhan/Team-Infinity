@@ -115,7 +115,7 @@ export function FundsScreen({
           totals={funds.totals}
           href={href}
         />
-        <div className="grid gap-2 border-t border-[#eff2f0] px-6 py-5 text-sm sm:grid-cols-2">
+        <div className="grid gap-2 border-t border-line px-6 py-5 text-sm sm:grid-cols-2">
           <p>
             <span className="font-bold">Not in any fund</span>
             <span className="text-muted-foreground">
@@ -531,7 +531,7 @@ export function MemberDuesSection({
           {rows.map((f) => (
             <li
               key={f.id}
-              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl p-2.5 hover:bg-[#f7faf8]"
+              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl p-2.5 hover:bg-row-hover"
             >
               <Link
                 href={href(`/funds/${f.id}`)}
@@ -542,7 +542,7 @@ export function MemberDuesSection({
               <OwedCell value={person?.owed[f.id]} />
             </li>
           ))}
-          <li className="mt-1 flex items-center justify-between gap-3 border-t border-[#eff2f0] p-2.5 text-sm font-extrabold">
+          <li className="mt-1 flex items-center justify-between gap-3 border-t border-line p-2.5 text-sm font-extrabold">
             <span>Still owed</span>
             <span className="tabular-nums">
               {money(person?.still_owed ?? "0.00")}

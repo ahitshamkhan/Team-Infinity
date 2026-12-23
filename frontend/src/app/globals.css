@@ -5,7 +5,25 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-warning: #8a5d00;
+  --color-warning: var(--warning);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-row-hover: var(--row-hover);
+  --color-hover: var(--hover);
+  --color-hover-strong: var(--hover-strong);
+  --color-hover-faint: var(--hover-faint);
+  --color-soft-green-hover: var(--soft-green-hover);
+  --color-danger-solid: var(--danger-solid);
+  --color-on-danger: var(--on-danger);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-overlay: var(--overlay);
+  --color-amber-line: var(--amber-line);
+  --shadow-dialog: var(--shadow-dialog);
+  --shadow-nav: var(--shadow-nav);
+  --shadow-active: var(--shadow-active);
+  --shadow-fab: var(--shadow-fab);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans:
@@ -69,7 +87,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+[data-theme-preview] {
   /* Team Infinity design tokens (see design-reference/specs/tokens.md) */
   --background: #f4f6f5;
   --foreground: #111814;
@@ -122,6 +141,300 @@
   --sidebar-accent-foreground: #111814;
   --sidebar-border: #edf0ee;
   --sidebar-ring: #16b364;
+  --warning: #8a5d00;
+  --line: #eff2f0;
+  --line-soft: #edf0ee;
+  --line-strong: #dde3e0;
+  --row-hover: #f7faf8;
+  --hover: #eef3f0;
+  --hover-strong: #e9eeeb;
+  --hover-faint: rgba(0, 0, 0, 0.05);
+  --soft-green-hover: #d3efdf;
+  --danger-solid: #e5484d;
+  --on-danger: #ffffff;
+  --destructive-foreground: #ffffff;
+  --destructive-hover: #a51f25;
+  --overlay: rgba(17, 24, 20, 0.32);
+  --amber-line: #e8d8a8;
+  --skeleton-a: #eef1ef;
+  --skeleton-b: #f7f9f8;
+  --shadow-dialog: 0 30px 80px rgba(16, 24, 20, 0.22);
+  --shadow-nav: 0 -8px 30px rgba(16, 24, 20, 0.08);
+  --shadow-active: 0 8px 20px rgba(12, 127, 69, 0.22);
+  --shadow-fab: 0 10px 28px rgba(12, 127, 69, 0.35);
+}
+
+/*
+ * Signed-in portal colour themes. Classic Green is :root above. The theme
+ * provider sets data-theme on <html>; the picker cards reuse the same blocks
+ * through [data-theme-preview] so a card shows the real palette.
+ */
+html[data-theme="dark-green"],
+[data-theme-preview="dark-green"] {
+  color-scheme: dark;
+  --background: #0f1412;
+  --foreground: #eef3f0;
+  --card: #19201d;
+  --card-foreground: #eef3f0;
+  --popover: #19201d;
+  --popover-foreground: #eef3f0;
+  --primary: #34d07f;
+  --primary-foreground: #06210f;
+  --secondary: #222b27;
+  --secondary-foreground: #eef3f0;
+  --muted: #222b27;
+  --muted-foreground: #a3afa9;
+  --accent: #143524;
+  --accent-foreground: #6fe3a6;
+  --destructive: #ff9f96;
+  --border: #2a3430;
+  --input: #3a4640;
+  --ring: #34d07f;
+  --chart-1: #34d07f;
+  --chart-2: #ffb87a;
+  --chart-3: #9cc2ff;
+  --chart-4: #6b7771;
+  --chart-5: #eef3f0;
+  --brand: #34d07f;
+  --brand-ink: #6fe3a6;
+  --primary-hover: #5ee39b;
+  --faint: #8d9993;
+  --soft-green: #143524;
+  --soft-blue: #16294a;
+  --soft-blue-ink: #9cc2ff;
+  --soft-orange: #3d2712;
+  --soft-orange-ink: #ffb87a;
+  --soft-amber: #3a2f0e;
+  --soft-amber-ink: #f5d06b;
+  --soft-grey: #28312d;
+  --soft-red: #43201d;
+  --soft-red-ink: #ff9f96;
+  --warning: #f5d06b;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover:
+    0 2px 4px rgba(0, 0, 0, 0.45), 0 18px 44px rgba(0, 0, 0, 0.5);
+  --shadow-green: 0 8px 20px rgba(52, 208, 127, 0.18);
+  --sidebar: #19201d;
+  --sidebar-foreground: #a3afa9;
+  --sidebar-primary: #34d07f;
+  --sidebar-primary-foreground: #06210f;
+  --sidebar-accent: #222b27;
+  --sidebar-accent-foreground: #eef3f0;
+  --sidebar-border: #2a3430;
+  --sidebar-ring: #34d07f;
+  --line: #26302b;
+  --line-soft: #2a3430;
+  --line-strong: #3a4640;
+  --row-hover: #1f2823;
+  --hover: #26302b;
+  --hover-strong: #303b36;
+  --hover-faint: rgba(255, 255, 255, 0.08);
+  --soft-green-hover: #1b4630;
+  --danger-solid: #ff9f96;
+  --on-danger: #3a0d0a;
+  --destructive-foreground: #3a0d0a;
+  --destructive-hover: #ffb7b0;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --amber-line: #5a4a1a;
+  --skeleton-a: #222b27;
+  --skeleton-b: #2c3731;
+  --shadow-dialog: 0 30px 80px rgba(0, 0, 0, 0.6);
+  --shadow-nav: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  --shadow-active: 0 8px 20px rgba(52, 208, 127, 0.2);
+  --shadow-fab: 0 10px 28px rgba(52, 208, 127, 0.28);
+}
+
+html[data-theme="ocean"],
+[data-theme-preview="ocean"] {
+  --background: #f3f6fb;
+  --foreground: #101828;
+  --card: #ffffff;
+  --card-foreground: #101828;
+  --popover: #ffffff;
+  --popover-foreground: #101828;
+  --primary: #1d5fd1;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf0fa;
+  --secondary-foreground: #101828;
+  --muted: #eaf0fa;
+  --muted-foreground: #5b6678;
+  --accent: #e3ecfb;
+  --accent-foreground: #164aa6;
+  --destructive: #c4282e;
+  --border: #e6ebf3;
+  --input: #d6deeb;
+  --ring: #2f6fe0;
+  --chart-1: #1d5fd1;
+  --chart-2: #f08a24;
+  --chart-3: #16b364;
+  --chart-4: #a3abba;
+  --chart-5: #101828;
+  --brand: #16b364;
+  --brand-ink: #0b7a43;
+  --primary-hover: #164aa6;
+  --faint: #667085;
+  --warning: #8a5d00;
+  --shadow-card:
+    0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px rgba(16, 24, 40, 0.06);
+  --shadow-card-hover:
+    0 2px 4px rgba(16, 24, 40, 0.05), 0 18px 44px rgba(16, 24, 40, 0.1);
+  --shadow-green: 0 8px 20px rgba(29, 95, 209, 0.25);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #5b6678;
+  --sidebar-primary: #1d5fd1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef3fb;
+  --sidebar-accent-foreground: #101828;
+  --sidebar-border: #e6ebf3;
+  --sidebar-ring: #2f6fe0;
+  --line: #e9eef6;
+  --line-soft: #e6ebf3;
+  --line-strong: #d3dbe8;
+  --row-hover: #f6f9fd;
+  --hover: #eaf0fa;
+  --hover-strong: #e0e8f5;
+  --danger-solid: #c4282e;
+  --overlay: rgba(16, 24, 40, 0.34);
+  --skeleton-a: #e8edf5;
+  --skeleton-b: #f5f8fc;
+  --shadow-dialog: 0 30px 80px rgba(16, 24, 40, 0.22);
+  --shadow-nav: 0 -8px 30px rgba(16, 24, 40, 0.08);
+  --shadow-active: 0 8px 20px rgba(29, 95, 209, 0.22);
+  --shadow-fab: 0 10px 28px rgba(29, 95, 209, 0.35);
+}
+
+html[data-theme="rose"],
+[data-theme-preview="rose"] {
+  --background: #fdf3f7;
+  --foreground: #2a1220;
+  --card: #ffffff;
+  --card-foreground: #2a1220;
+  --popover: #ffffff;
+  --popover-foreground: #2a1220;
+  --primary: #c2185b;
+  --primary-foreground: #ffffff;
+  --secondary: #f9e7ef;
+  --secondary-foreground: #2a1220;
+  --muted: #f9e7ef;
+  --muted-foreground: #6e4a5d;
+  --accent: #fce4ee;
+  --accent-foreground: #9c1148;
+  --destructive: #c4282e;
+  --border: #f4dde7;
+  --input: #e8c9d8;
+  --ring: #e0528c;
+  --chart-1: #c2185b;
+  --chart-2: #f08a24;
+  --chart-3: #8b5cf6;
+  --chart-4: #b9a2ae;
+  --chart-5: #2a1220;
+  --brand: #16b364;
+  --brand-ink: #0b7a43;
+  --primary-hover: #9c1148;
+  --faint: #81566a;
+  --warning: #8a5d00;
+  --shadow-card:
+    0 1px 2px rgba(42, 18, 32, 0.04), 0 12px 32px rgba(194, 24, 91, 0.07);
+  --shadow-card-hover:
+    0 2px 4px rgba(42, 18, 32, 0.05), 0 18px 44px rgba(194, 24, 91, 0.12);
+  --shadow-green: 0 8px 20px rgba(194, 24, 91, 0.25);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #6e4a5d;
+  --sidebar-primary: #c2185b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fdeef4;
+  --sidebar-accent-foreground: #2a1220;
+  --sidebar-border: #f4dde7;
+  --sidebar-ring: #e0528c;
+  --line: #f6e4ec;
+  --line-soft: #f4dde7;
+  --line-strong: #e8c9d8;
+  --row-hover: #fff7fa;
+  --hover: #fbe9f1;
+  --hover-strong: #f6dbe8;
+  --danger-solid: #c4282e;
+  --overlay: rgba(42, 18, 32, 0.34);
+  --skeleton-a: #f6e6ed;
+  --skeleton-b: #fdf4f8;
+  --shadow-dialog: 0 30px 80px rgba(42, 18, 32, 0.22);
+  --shadow-nav: 0 -8px 30px rgba(42, 18, 32, 0.08);
+  --shadow-active: 0 8px 20px rgba(194, 24, 91, 0.22);
+  --shadow-fab: 0 10px 28px rgba(194, 24, 91, 0.35);
+}
+
+html[data-theme="midnight"],
+[data-theme-preview="midnight"] {
+  color-scheme: dark;
+  --background: #10111c;
+  --foreground: #eff0fa;
+  --card: #1a1c2b;
+  --card-foreground: #eff0fa;
+  --popover: #1a1c2b;
+  --popover-foreground: #eff0fa;
+  --primary: #a99bff;
+  --primary-foreground: #17103d;
+  --secondary: #232538;
+  --secondary-foreground: #eff0fa;
+  --muted: #232538;
+  --muted-foreground: #a8acc4;
+  --accent: #2a2650;
+  --accent-foreground: #d3ccff;
+  --destructive: #ffa0a8;
+  --border: #2a2d42;
+  --input: #3a3e58;
+  --ring: #a99bff;
+  --chart-1: #a99bff;
+  --chart-2: #ffba82;
+  --chart-3: #a3c0ff;
+  --chart-4: #6e738f;
+  --chart-5: #eff0fa;
+  --brand: #34c98a;
+  --brand-ink: #74e0ae;
+  --primary-hover: #c0b6ff;
+  --faint: #9096b2;
+  --soft-green: #16352b;
+  --soft-blue: #1c2a52;
+  --soft-blue-ink: #a3c0ff;
+  --soft-orange: #3e2818;
+  --soft-orange-ink: #ffba82;
+  --soft-amber: #3a3012;
+  --soft-amber-ink: #f3d070;
+  --soft-grey: #2a2d42;
+  --soft-red: #452029;
+  --soft-red-ink: #ffa0a8;
+  --warning: #f3d070;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover:
+    0 2px 4px rgba(0, 0, 0, 0.45), 0 18px 44px rgba(0, 0, 0, 0.5);
+  --shadow-green: 0 8px 20px rgba(169, 155, 255, 0.18);
+  --sidebar: #1a1c2b;
+  --sidebar-foreground: #a8acc4;
+  --sidebar-primary: #a99bff;
+  --sidebar-primary-foreground: #17103d;
+  --sidebar-accent: #232538;
+  --sidebar-accent-foreground: #eff0fa;
+  --sidebar-border: #2a2d42;
+  --sidebar-ring: #a99bff;
+  --line: #25283a;
+  --line-soft: #2a2d42;
+  --line-strong: #3a3e58;
+  --row-hover: #20233a;
+  --hover: #262940;
+  --hover-strong: #31354f;
+  --hover-faint: rgba(255, 255, 255, 0.08);
+  --soft-green-hover: #1d4538;
+  --danger-solid: #ffa0a8;
+  --on-danger: #3a0b12;
+  --destructive-foreground: #3a0b12;
+  --destructive-hover: #ffb8be;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --amber-line: #5a4a1a;
+  --skeleton-a: #232538;
+  --skeleton-b: #2d3049;
+  --shadow-dialog: 0 30px 80px rgba(0, 0, 0, 0.6);
+  --shadow-nav: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  --shadow-active: 0 8px 20px rgba(169, 155, 255, 0.2);
+  --shadow-fab: 0 10px 28px rgba(169, 155, 255, 0.28);
 }
 
 .dark {
@@ -185,7 +498,7 @@
 
 @layer base {
   :focus-visible {
-    outline: 3px solid rgb(22 179 100 / 0.45);
+    outline: 3px solid color-mix(in srgb, var(--ring) 45%, transparent);
     outline-offset: 2px;
   }
   body {
@@ -205,7 +518,12 @@
   box-shadow: var(--shadow-card-hover);
 }
 .ti-skeleton {
-  background: linear-gradient(90deg, #eef1ef 0%, #f7f9f8 50%, #eef1ef 100%);
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-a) 0%,
+    var(--skeleton-b) 50%,
+    var(--skeleton-a) 100%
+  );
   background-size: 200% 100%;
   animation: ti-shimmer 1.4s ease-in-out infinite;
   border-radius: 10px;
@@ -223,13 +541,13 @@
 }
 @keyframes ti-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgb(22 179 100 / 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 50%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 14px rgb(22 179 100 / 0);
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--ring) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(22 179 100 / 0);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 0%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {

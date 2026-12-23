@@ -213,7 +213,7 @@ export function NoticeSlim({
               type="button"
               onClick={() => dismiss(n.id)}
               aria-label={`Dismiss notice: ${n.title}`}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-hover-faint"
             >
               <X aria-hidden className="size-4" />
             </button>
