@@ -299,11 +299,12 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           if (v) audit.set(k, v);
         }
         const groupList = read<GroupView[]>("/groups");
-        const groupVisible = groupList.then(
-          (list) =>
-            screen !== "group-detail" ||
-            list.find((g) => g.id === id)?.contribution != null,
-        );
+        const groupVisible =
+          screen === "group-detail"
+            ? groupList.then(
+                (list) => list.find((g) => g.id === id)?.contribution != null,
+              )
+            : Promise.resolve(true);
         const [
           summary,
           members,

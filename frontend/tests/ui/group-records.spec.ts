@@ -209,3 +209,21 @@ test("failed group records keep the rest of the group page", async ({
     main.getByText(fixtureData.transactions.items[0].title!).first(),
   ).toBeVisible();
 });
+
+test("the overview does not wait for groups to ask for transactions", async ({
+  page,
+}) => {
+  await serve(page, "member");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/groups", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const transactions = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/api/v1/transactions"),
+  );
+  await open(page, "/overview");
+  await transactions;
+  release();
+});
