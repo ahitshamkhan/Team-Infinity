@@ -13,6 +13,8 @@ import type {
   ExtensionRequestView,
   AdminFeedbackView,
   FeedbackView,
+  ManagedGroupView,
+  RolesView,
 } from "@/lib/contracts";
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -32,6 +34,14 @@ const groups = Array.from({ length: 10 }, (_, i) => ({
   expenditure: i === 0 ? "24500.00" : "0.00",
   member_count: i < 6 ? 3 : 2,
   version: 1,
+  // Members 6 to 15 lead groups 6-10 and 1-5; group 4 has no team lead.
+  team_lead:
+    i === 3
+      ? null
+      : {
+          id: uuid((i < 5 ? i + 10 : i) + 1),
+          name: `Sample Member ${String((i < 5 ? i + 10 : i) + 1).padStart(2, "0")}`,
+        },
 }));
 const members = Array.from({ length: 26 }, (_, i) => ({
   id: uuid(i + 1),
@@ -266,6 +276,7 @@ export const fixtureProfile: SelfView = {
   name: "Sample Administrator",
   email: "administrator@example.invalid",
   role: "admin",
+  admin_role: "super",
   status: "approved",
   member_id: members[0].id,
   avatar_url: null,
@@ -509,15 +520,56 @@ export const fixtureFeedbackInbox: AdminFeedbackView[] = [
     created_at: "2026-12-12T09:00:00Z",
     version: 1,
     user_name: members[i % members.length].name,
+    hidden_by_sender: i === 1,
   })),
   {
     ...fixtureMyFeedback[1],
     id: uuid(970),
     status: "reviewing",
     user_name: members[1].name,
+    hidden_by_sender: false,
   },
-  { ...fixtureMyFeedback[0], id: uuid(971), user_name: members[2].name },
+  {
+    ...fixtureMyFeedback[0],
+    id: uuid(971),
+    user_name: members[2].name,
+    hidden_by_sender: false,
+  },
 ];
+const inGroup = (id: string) =>
+  members.filter((m) => m.current_group.id === id);
+const personOf = ({ id, name }: { id: string; name: string }) => ({ id, name });
+/** Member 2 holds slot 2 (groups 1-5); slot 3 (groups 6-10) is empty. */
+export const fixtureRoles: RolesView = {
+  group_admins: [
+    { slot: 2, holder: personOf(members[1]) },
+    { slot: 3, holder: null },
+  ],
+  groups: groups.map((g, i) => ({
+    id: g.id,
+    code: g.code,
+    name: g.name,
+    admin_slot: i < 5 ? 2 : 3,
+    team_lead: g.team_lead,
+    eligible_members: inGroup(g.id)
+      .filter((m) => m.has_account)
+      .map((m) => ({
+        ...personOf(m),
+        can_be_group_admin: m !== members[0] && m !== members[1],
+      })),
+    version: g.version,
+  })),
+};
+export const fixtureManagedGroups: ManagedGroupView[] = groups.map((g) => ({
+  id: g.id,
+  code: g.code,
+  name: g.name,
+  team_lead: g.team_lead,
+  members: inGroup(g.id).map((m) => ({
+    ...personOf(m),
+    has_account: m.has_account,
+  })),
+}));
 const onePage = <T>(items: T[]) => ({
   items,
   total: items.length,
@@ -530,6 +582,8 @@ export const fixtureData: WorkspaceData = {
   extensions: onePage(fixtureExtensions),
   myFeedback: onePage(fixtureMyFeedback),
   feedbackInbox: { ...onePage(fixtureFeedbackInbox), status: "new" },
+  roles: fixtureRoles,
+  managedGroups: fixtureManagedGroups,
   funds: {
     funds: fixtureFunds,
     totals: fixtureFundTotals,

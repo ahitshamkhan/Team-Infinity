@@ -75,10 +75,37 @@ export function avatarUrl(
     : null;
 }
 
+/** "admin" is the super admin (slot 1) only; "group_admin" also allows slots 2 and 3. */
+export type Permission = "self" | "member" | "group_admin" | "admin";
+
+/** The one place that turns an authorized_admins slot into rights. */
+export function adminRights(slot: number | null) {
+  return {
+    adminSlot: slot,
+    isAdmin: slot === 1,
+    isGroupAdmin: slot === 2 || slot === 3,
+  };
+}
+/** Permission rules for a session that already passed the validity checks. */
+export function assertPermission(
+  a: {
+    session: { kind: string };
+    isAdmin: boolean;
+    isGroupAdmin: boolean;
+  },
+  permission: Permission,
+) {
+  if (permission !== "self" && a.session.kind !== "full")
+    throw AppError.forbidden();
+  if (permission === "admin" && !a.isAdmin) throw AppError.forbidden();
+  if (permission === "group_admin" && !a.isAdmin && !a.isGroupAdmin)
+    throw AppError.forbidden();
+}
+
 export async function authority(
   tx: Tx,
   sessionId: string,
-  permission: "self" | "member" | "admin",
+  permission: Permission,
 ) {
   const s = await tx.session.findUnique({
     where: { id: sessionId },
@@ -106,17 +133,20 @@ export async function authority(
       ],
     },
   });
-  const isAdmin =
-    !!reserved &&
-    reserved.emailNormalized === u.emailNormalized &&
-    reserved.memberId === u.memberId &&
-    !!s.adminOtpAt;
+  const rights = adminRights(
+    reserved &&
+      reserved.emailNormalized === u.emailNormalized &&
+      reserved.memberId === u.memberId &&
+      s.adminOtpAt
+      ? reserved.slot
+      : null,
+  );
   if (
     s.kind === "full" &&
     (u.status !== "approved" ||
       !u.emailVerifiedAt ||
       !u.memberId ||
-      (reserved && !isAdmin))
+      (reserved && !(rights.isAdmin || rights.isGroupAdmin)))
   )
     throw AppError.unauthorized();
   if (
@@ -124,9 +154,9 @@ export async function authority(
     !["pending", "rejected", "approved"].includes(u.status)
   )
     throw AppError.unauthorized();
-  if (permission !== "self" && s.kind !== "full") throw AppError.forbidden();
-  if (permission === "admin" && !isAdmin) throw AppError.forbidden();
-  return { session: s, user: u, isAdmin };
+  const access = { session: s, user: u, ...rights };
+  assertPermission(access, permission);
+  return access;
 }
 export function selfView(a: Awaited<ReturnType<typeof authority>>) {
   return {
@@ -135,6 +165,7 @@ export function selfView(a: Awaited<ReturnType<typeof authority>>) {
     email: a.user.emailNormalized,
     status: a.user.status,
     role: a.isAdmin ? "admin" : "member",
+    admin_role: a.isAdmin ? "super" : a.isGroupAdmin ? "group" : null,
     member_id: a.user.memberId,
     avatar_url: avatarUrl(a.user.id, a.user.avatar?.version),
     session_kind: a.session.kind,
@@ -144,9 +175,11 @@ export function selfView(a: Awaited<ReturnType<typeof authority>>) {
 async function establish(
   tx: Tx,
   u: User & { avatar: { version: number } | null },
-  admin: boolean,
+  /** Slot the user signs in with (1 to 3), or null for a member. */
+  adminSlot: number | null,
   previousSession?: string,
 ) {
+  const admin = adminSlot !== null;
   const kind = u.status === "approved" ? "full" : "status";
   const env = getEnv();
   const seconds =
@@ -178,7 +211,7 @@ async function establish(
     view: selfView({
       user: u,
       session: { ...session, user: u },
-      isAdmin: admin,
+      ...adminRights(adminSlot),
     }),
   };
 }
@@ -214,6 +247,25 @@ export async function register(
     });
   });
   return startChallenge(user.id, input.email, "registration", ip);
+}
+/**
+ * Group admins are appointed from existing members, whose email is already verified.
+ * They still confirm one email code after each appointment before the role takes effect.
+ */
+async function needsRoleCode(
+  tx: Tx,
+  userId: string,
+  slot: { slot: number; createdAt: Date },
+) {
+  if (slot.slot === 1) return false;
+  return !(await tx.otpChallenge.findFirst({
+    where: {
+      userId,
+      purpose: "admin_login",
+      consumedAt: { gte: slot.createdAt },
+    },
+    select: { id: true },
+  }));
 }
 let dummyHash: Promise<string> | undefined;
 export async function login(
@@ -263,13 +315,16 @@ export async function login(
         reserved.memberId !== u.memberId
       )
         throw AppError.forbidden("Account unavailable.");
-      if (!u.emailVerifiedAt) return { purpose: "admin_login" as const };
-      return { session: await establish(tx, u, true, previousSession) };
+      if (!u.emailVerifiedAt || (await needsRoleCode(tx, u.id, reserved)))
+        return { purpose: "admin_login" as const };
+      return {
+        session: await establish(tx, u, reserved.slot, previousSession),
+      };
     }
     if (u.status === "unverified") return { purpose: "registration" as const };
     if (!u.emailVerifiedAt || (u.status === "approved" && !u.memberId))
       throw AppError.forbidden("Account unavailable.");
-    return { session: await establish(tx, u, false, previousSession) };
+    return { session: await establish(tx, u, null, previousSession) };
   });
   if ("purpose" in result && result.purpose)
     return {
@@ -300,15 +355,19 @@ export async function verifyOtp(
     async (tx, row) => {
       const u = await tx.user.findUniqueOrThrow({ where: { id: row.userId } });
       const admin = row.purpose === "admin_login";
+      let adminSlot: number | null = null;
       if (admin) {
-        if (
-          u.status !== "approved" ||
-          !u.memberId ||
-          !(await tx.authorizedAdmin.findFirst({
-            where: { memberId: u.memberId, emailNormalized: u.emailNormalized },
-          }))
-        )
-          throw AppError.forbidden();
+        const slot =
+          u.status === "approved" && u.memberId
+            ? await tx.authorizedAdmin.findFirst({
+                where: {
+                  memberId: u.memberId,
+                  emailNormalized: u.emailNormalized,
+                },
+              })
+            : null;
+        if (!slot) throw AppError.forbidden();
+        adminSlot = slot.slot;
       } else if (u.status !== "unverified") throw AppError.forbidden();
       const updated = await tx.user.update({
         where: { id: u.id },
@@ -321,7 +380,7 @@ export async function verifyOtp(
       });
       if (!admin)
         applicant = { name: updated.name, email: updated.emailNormalized };
-      const session = await establish(tx, updated, admin, previousSession);
+      const session = await establish(tx, updated, adminSlot, previousSession);
       await audit(
         tx,
         updated,
@@ -419,6 +478,44 @@ export async function changePassword(
     await audit(tx, a.user, "password.change", "user", a.user.id, requestId);
   });
 }
+/** Slot 1 belongs to the operator; slots 2 and 3 are given and taken on the Roles page. */
+function slotHolderError(slot: number, message: string) {
+  return slot === 1
+    ? AppError.forbidden(message, "ADMIN_OPERATOR_ONLY")
+    : AppError.forbidden(
+        "Remove the group admin role first.",
+        "GROUP_ADMIN_ROLE",
+      );
+}
+
+/** Ends the member's team lead role, if they have one. Returns the group they led. */
+export async function clearTeamLead(
+  tx: Tx,
+  actor: Pick<User, "id" | "name">,
+  memberId: string,
+  requestId: string,
+) {
+  const group = await tx.group.findUnique({
+    where: { teamLeadMemberId: memberId },
+  });
+  if (!group) return null;
+  await tx.group.update({
+    where: { id: group.id },
+    data: { teamLeadMemberId: null, version: { increment: 1 } },
+  });
+  await audit(
+    tx,
+    actor,
+    "group.team_lead.clear",
+    "group",
+    group.id,
+    requestId,
+    { team_lead_member_id: memberId },
+    { team_lead_member_id: null },
+  );
+  return group;
+}
+
 export async function reviewUser(
   sessionId: string,
   id: string,
@@ -505,9 +602,9 @@ export async function reviewUser(
         },
       });
       if (reserved)
-        throw AppError.forbidden(
+        throw slotHolderError(
+          reserved.slot,
           "Administrator accounts can only be suspended or restored by an operator.",
-          "ADMIN_OPERATOR_ONLY",
         );
       if (action === "suspend") {
         if (u.status === "suspended")
@@ -525,6 +622,7 @@ export async function reviewUser(
           where: { userId: id, consumedAt: null, revokedAt: null },
           data: { revokedAt: new Date() },
         });
+        if (u.memberId) await clearTeamLead(tx, a.user, u.memberId, requestId);
       } else {
         if (u.status !== "suspended" || !u.statusBeforeSuspension)
           throw AppError.conflict(
@@ -584,9 +682,9 @@ export async function removeMember(
     });
     if (!member) throw AppError.notFound();
     if (member.authorizedAdmin)
-      throw AppError.forbidden(
+      throw slotHolderError(
+        member.authorizedAdmin.slot,
         "Administrator members can only be changed by an operator.",
-        "ADMIN_OPERATOR_ONLY",
       );
     if (member.version !== input.expected_version)
       throw AppError.conflict(
@@ -626,6 +724,7 @@ export async function removeMember(
       tx.fundMember.count({ where: { memberId: id } }),
       tx.extensionRequest.count({ where: { memberId: id } }),
     ]);
+    await clearTeamLead(tx, a.user, id, requestId);
     const memberDeleted = !transactions && !funds && !extensions;
     if (memberDeleted) await tx.member.delete({ where: { id } });
     await audit(

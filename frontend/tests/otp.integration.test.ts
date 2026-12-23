@@ -101,7 +101,7 @@ it("Module 13: exact totals, parallel idempotency, immutable history, correction
   });
   await db.authorizedAdmin.create({
     data: {
-      slot: 2,
+      slot: 1,
       memberId: member.id,
       emailNormalized: "finance@example.test",
     },
@@ -328,6 +328,8 @@ it("Module 13: exact totals, parallel idempotency, immutable history, correction
   await expect(
     financialWrite(session.id, "deposit", key, payload, randomUUID()),
   ).rejects.toMatchObject({ status: 401 });
+  // Only slot 1 is a full administrator; free it for the Module 12 scenario.
+  await db.authorizedAdmin.delete({ where: { slot: 1 } });
 }, 30000);
 afterAll(async () => {
   await state.db?.$disconnect();

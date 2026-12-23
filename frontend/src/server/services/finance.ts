@@ -217,10 +217,14 @@ export async function memberViews(
     toMemberView(member, totals.get(member.id) ?? new Prisma.Decimal(0), admin),
   );
 }
+const groupInclude = {
+  _count: { select: { members: true } },
+  teamLead: { select: { id: true, name: true } },
+} satisfies Prisma.GroupInclude;
 export async function groupView(tx: Tx, id: string) {
   const group = await tx.group.findUnique({
     where: { id },
-    include: { _count: { select: { members: true } } },
+    include: groupInclude,
   });
   if (!group) throw AppError.notFound();
   const rows = await tx.transaction.groupBy({
@@ -242,12 +246,13 @@ export async function groupView(tx: Tx, id: string) {
       new Prisma.Decimal(0)
     ).toFixed(2),
     version: group.version,
+    team_lead: group.teamLead ?? null,
   };
 }
 export async function groupViews(tx: Tx, q?: string) {
   const groups = await tx.group.findMany({
     where: { name: { contains: q, mode: "insensitive" } },
-    include: { _count: { select: { members: true } } },
+    include: groupInclude,
     orderBy: { code: "asc" },
   });
   if (groups.length === 0) return [];
@@ -269,6 +274,7 @@ export async function groupViews(tx: Tx, q?: string) {
     contribution: total(group.id, "deposit"),
     expenditure: total(group.id, "expense"),
     version: group.version,
+    team_lead: group.teamLead ?? null,
   }));
 }
 async function insertDeposit(

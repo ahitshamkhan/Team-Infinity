@@ -9,6 +9,7 @@ import {
   CircleCheck,
   Megaphone,
   MessageSquareText,
+  ShieldCheck,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const typeIcon: Record<
   extension_request: { icon: CalendarClock, tone: "blue" },
   feedback_new: { icon: MessageSquareText, tone: "blue" },
   feedback_reply: { icon: MessageSquareText, tone: "green" },
+  role_update: { icon: ShieldCheck, tone: "blue" },
 };
 const CHANGED = "portal:notifications-changed";
 const announce = () => window.dispatchEvent(new Event(CHANGED));

@@ -1,9 +1,19 @@
+/** "admin" is the super admin's display; group admins and members use "member". */
 export type Audience = "admin" | "member";
+/** Development preview only: "group" shows the group admin display. */
+export type PreviewAudience = Audience | "group";
+export type AdminRole = "super" | "group";
+export interface PersonRef {
+  id: string;
+  name: string;
+}
 export interface SelfView {
   user_id: string;
   name: string;
   email: string;
+  /** "admin" for the super admin only. */
   role: Audience;
+  admin_role: AdminRole | null;
   status: string;
   member_id: string | null;
   avatar_url: string | null;
@@ -18,6 +28,30 @@ export interface GroupView {
   expenditure: string;
   member_count: number;
   version: number;
+  team_lead: PersonRef | null;
+}
+/** Super admin's Roles page. */
+export interface RolesView {
+  group_admins: { slot: 2 | 3; holder: PersonRef | null }[];
+  groups: RoleGroupView[];
+}
+export interface RoleGroupView {
+  id: string;
+  code: string;
+  name: string;
+  admin_slot: 2 | 3 | null;
+  team_lead: PersonRef | null;
+  /** Members of this group with an approved account. */
+  eligible_members: (PersonRef & { can_be_group_admin: boolean })[];
+  version: number;
+}
+/** One group in a group admin's scope. */
+export interface ManagedGroupView {
+  id: string;
+  code: string;
+  name: string;
+  team_lead: PersonRef | null;
+  members: (PersonRef & { has_account: boolean })[];
 }
 export interface MemberView {
   id: string;
@@ -157,7 +191,8 @@ export interface NotificationView {
     | "extension_decision"
     | "extension_request"
     | "feedback_new"
-    | "feedback_reply";
+    | "feedback_reply"
+    | "role_update";
   title: string;
   body: string;
   link: string | null;
@@ -195,6 +230,7 @@ export interface FeedbackView {
 /** Administrator views add who sent it. */
 export interface AdminFeedbackView extends FeedbackView {
   user_name: string;
+  hidden_by_sender: boolean;
 }
 /** One page of the administrator inbox, with the tab it was loaded for. */
 export interface FeedbackInbox extends PageResult<AdminFeedbackView> {
@@ -265,6 +301,10 @@ export interface WorkspaceData {
   myFeedback?: PageResult<FeedbackView>;
   /** Administrator feedback list (feedback inbox only). */
   feedbackInbox?: FeedbackInbox;
+  /** Roles page only. */
+  roles?: RolesView;
+  /** "Groups I manage" page only. */
+  managedGroups?: ManagedGroupView[];
   members: MemberView[];
   groups: GroupView[];
   transactions: PageResult<TransactionView>;
@@ -297,7 +337,9 @@ export type Screen =
   | "manage-notices"
   | "extensions"
   | "feedback"
-  | "feedback-inbox";
+  | "feedback-inbox"
+  | "roles"
+  | "managed-groups";
 export const screenTitles: Record<Screen, string> = {
   overview: "Finance overview",
   members: "Members",
@@ -324,4 +366,6 @@ export const screenTitles: Record<Screen, string> = {
   extensions: "Extension requests",
   feedback: "Feedback",
   "feedback-inbox": "Feedback inbox",
+  roles: "Roles",
+  "managed-groups": "Groups I manage",
 };

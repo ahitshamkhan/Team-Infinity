@@ -472,14 +472,9 @@ async function adminLifecycle(
         if (user.status === "suspended") {
           throw new Error("Administrator account is already suspended");
         }
-        const activeAdmins = await tx.user.count({
-          where: {
-            status: "approved",
-            member: { authorizedAdmin: { isNot: null } },
-          },
-        });
-        if (activeAdmins <= 1) {
-          throw new Error("Cannot suspend the last active authorized administrator");
+        // Slot 1 is the only full administrator; slots 2 and 3 are group admins.
+        if (adminSlot.slot === 1) {
+          throw new Error("Cannot suspend the only super administrator");
         }
 
         const now = new Date();
@@ -498,6 +493,10 @@ async function adminLifecycle(
         await tx.otpChallenge.updateMany({
           where: { userId: user.id, consumedAt: null, revokedAt: null },
           data: { revokedAt: now },
+        });
+        await tx.group.updateMany({
+          where: { teamLeadMemberId: adminSlot.memberId },
+          data: { teamLeadMemberId: null, version: { increment: 1 } },
         });
         await tx.auditEvent.create({
           data: {

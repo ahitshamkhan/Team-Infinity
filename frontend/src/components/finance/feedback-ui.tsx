@@ -1,6 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { CircleAlert, LoaderCircle, MessageSquareText } from "lucide-react";
+import {
+  CircleAlert,
+  LoaderCircle,
+  MessageSquareText,
+  Trash2,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import type {
   FeedbackCategory,
@@ -10,6 +15,7 @@ import type {
 } from "@/lib/contracts";
 import { displayDate } from "@/lib/money";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Select, Textarea } from "@/components/ui/input";
 import {
   Badge,
@@ -193,6 +199,7 @@ export function FeedbackScreen({
   preview,
   onPage,
   onSent,
+  onDeleted,
   onRetry,
 }: {
   /** Undefined when the list could not be loaded. */
@@ -201,13 +208,15 @@ export function FeedbackScreen({
   preview: boolean;
   onPage: (page: number) => void;
   onSent: () => void;
+  onDeleted: () => void;
   onRetry: () => void;
 }) {
+  const [deleting, setDeleting] = useState<FeedbackView | null>(null);
   return (
     <div className="grid gap-7">
       <Panel
         title="Send feedback"
-        description="Tell the administrators about an idea or a problem. Only you and they can read it."
+        description="Tell the super admin about an idea or a problem. Only you and the super admin can read it."
       >
         <FeedbackForm preview={preview} onSent={onSent} />
       </Panel>
@@ -235,6 +244,17 @@ export function FeedbackScreen({
                       {feedbackDay(f.created_at)}
                     </span>
                     <FeedbackBadge status={f.status} />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="ml-auto"
+                      aria-label={`Delete feedback from ${feedbackDay(f.created_at)}`}
+                      onClick={() => setDeleting(f)}
+                    >
+                      <Trash2 aria-hidden />
+                      Delete
+                    </Button>
                   </div>
                   <FeedbackText>{f.message}</FeedbackText>
                   <FeedbackReply item={f} />
@@ -252,6 +272,23 @@ export function FeedbackScreen({
             <Pagination page={page} total={mine.total} onChange={onPage} />
           )}
         </Panel>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete feedback?"
+          message="This removes it from your list. The super admin keeps a record."
+          confirmLabel="Delete"
+          destructive
+          preview={preview && "Preview only. Nothing was deleted."}
+          onConfirm={() =>
+            api(`/me/feedback/${deleting.id}/hide`, {
+              method: "POST",
+              body: "{}",
+            })
+          }
+          onDone={onDeleted}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </div>
   );

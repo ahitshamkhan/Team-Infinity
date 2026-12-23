@@ -69,9 +69,9 @@ export function karachiDayPlus(base: Date | string, days: number) {
 }
 
 const KNOWN = [
-  /^\/(overview|members|groups|funds|funds\/people|ledger|deposits|expenses|account|notifications|feedback|admin)$/,
+  /^\/(overview|members|groups|funds|funds\/people|ledger|deposits|expenses|account|notifications|feedback|managed-groups|admin)$/,
   /^\/(members|groups|funds)\/[0-9a-f-]{36}$/,
-  /^\/admin\/(approvals|members|groups|funds|deposits|expenses|audit|notices|extensions|feedback)$/,
+  /^\/admin\/(approvals|members|groups|funds|deposits|expenses|audit|notices|extensions|feedback|roles)$/,
 ];
 /** Only relative links to known portal routes are followed; anything else goes to the list. */
 export function safeNotificationLink(link: string | null) {

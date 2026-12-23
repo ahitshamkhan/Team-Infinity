@@ -12,6 +12,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Select, Textarea } from "@/components/ui/input";
 import {
   Avatar,
+  Badge,
   EmptyState,
   ErrorState,
   Field,
@@ -111,6 +112,7 @@ export function FeedbackInboxPanel({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {f.hidden_by_sender && <Badge>Deleted by sender</Badge>}
                     <FeedbackBadge status={f.status} />
                     <Button
                       size="sm"
@@ -218,7 +220,7 @@ function FeedbackDialog({
         <Field
           label="Reply (optional)"
           id="feedback-reply"
-          hint={`The sender can read this. ${reply.length} / ${REPLY_MAX} characters`}
+          hint={`${item.hidden_by_sender ? "The sender deleted this feedback and will not see a reply." : "The sender can read this."} ${reply.length} / ${REPLY_MAX} characters`}
         >
           <Textarea
             id="feedback-reply"
