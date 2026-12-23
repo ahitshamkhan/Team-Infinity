@@ -16,6 +16,8 @@ import type {
   ManagedGroupView,
   MyBalanceView,
   AdminBalancesView,
+  GroupRecordsView,
+  GroupRecordView,
   RolesView,
 } from "@/lib/contracts";
 const uuid = (n: number) =>
@@ -622,7 +624,92 @@ export const fixtureAdminBalances: AdminBalancesView = {
   waiting: { count: 0, shares: "0.00" },
   team_fund_cash: "10000.00",
 };
+// Synthetic private records of the first group, as its team lead sees them.
+const lead = groups[0].team_lead!;
+const groupPeople = members
+  .filter((m) => m.current_group.id === groups[0].id)
+  .map((m) => ({ id: m.id, name: m.name }));
+const record: GroupRecordView = {
+  id: uuid(900),
+  group_id: groups[0].id,
+  group_name: groups[0].name,
+  kind: "deposit",
+  member_id: groupPeople[0].id,
+  member_name: groupPeople[0].name,
+  title: "Sample group contribution",
+  amount: "900.00",
+  business_date: "2026-11-20",
+  note: "",
+  status: "approved",
+  version: 2,
+  created_at: "2026-11-20T09:00:00Z",
+  created_by_name: lead.name,
+  decided_by_name: "Sample Administrator",
+  decided_at: "2026-11-21T09:00:00Z",
+  decision_note: null,
+  replaces_id: null,
+  pending_change_id: null,
+  paid_by: [],
+  shares: [],
+  can_edit: false,
+  can_cancel: false,
+  can_request_change: true,
+  can_decide: false,
+  can_void: false,
+};
+const waitingRecord: GroupRecordView = {
+  ...record,
+  id: uuid(901),
+  kind: "purchase",
+  member_id: null,
+  member_name: null,
+  title: "Sample group purchase",
+  amount: "300.00",
+  status: "pending",
+  version: 1,
+  decided_by_name: null,
+  decided_at: null,
+  shares: groupPeople.map((p) => ({
+    member_id: p.id,
+    name: p.name,
+    share: "100.00",
+  })),
+  can_edit: true,
+  can_cancel: true,
+  can_request_change: false,
+};
+export const fixtureGroupRecords: GroupRecordsView = {
+  group_id: groups[0].id,
+  money: "900.00",
+  can_add: true,
+  members: groupPeople,
+  balances: groupPeople.map((p, i) => ({
+    member_id: p.id,
+    name: p.name,
+    current: true,
+    deposits: i === 0 ? "900.00" : "0.00",
+    own_money: "0.00",
+    shares: "0.00",
+    balance: i === 0 ? "900.00" : "0.00",
+  })),
+  records: [waitingRecord, record],
+};
+export const fixtureApprovals: GroupRecordView[] = [
+  {
+    ...waitingRecord,
+    can_edit: false,
+    can_cancel: false,
+    can_decide: true,
+  },
+];
 export const fixtureData: WorkspaceData = {
+  groupRecords: fixtureGroupRecords,
+  approvals: {
+    items: fixtureApprovals,
+    total: fixtureApprovals.length,
+    page: 1,
+    page_size: 25,
+  },
   myBalance: fixtureMyBalance,
   adminBalances: fixtureAdminBalances,
   notices: onePage(fixtureNotices),

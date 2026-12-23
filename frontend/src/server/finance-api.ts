@@ -34,6 +34,8 @@ import { fundsApi } from "./funds-api";
 import { noticesApi } from "./notices-api";
 import { rolesApi } from "./roles-api";
 import { balancesApi } from "./balances-api";
+import { groupRecordsApi } from "./group-records-api";
+import { groupVisibility } from "./services/group-access";
 import { notify } from "./services/notifications";
 import type { Prisma } from "../generated/prisma/client";
 
@@ -55,6 +57,12 @@ const querySchema = pageSchema
     (v) => !v.date_from || !v.date_to || v.date_from <= v.date_to,
     "Invalid date range",
   );
+/** A group's totals are null for people who may not see that group. */
+const privateTotals = <T extends Awaited<ReturnType<typeof groupView>>>(
+  group: T,
+  sees: (groupId: string) => boolean,
+) =>
+  sees(group.id) ? group : { ...group, contribution: null, expenditure: null };
 const query = (c: Context) =>
   Object.fromEntries(c.request.nextUrl.searchParams);
 export async function financeApi(c: Context, path: string) {
@@ -67,6 +75,8 @@ export async function financeApi(c: Context, path: string) {
   if (roles) return roles;
   const balances = await balancesApi(c, path);
   if (balances) return balances;
+  const records = await groupRecordsApi(c, path);
+  if (records) return records;
   if (
     method === "POST" &&
     (path === "deposits" ||
@@ -352,7 +362,10 @@ export async function financeApi(c: Context, path: string) {
         if (kind === "members") return memberView(tx, id, a.isAdmin);
         if (kind === "groups")
           return {
-            ...(await groupView(tx, id)),
+            ...privateTotals(
+              await groupView(tx, id),
+              await groupVisibility(tx, a),
+            ),
             members: await tx.member.findMany({
               where: { groupId: id },
               select: { id: true, name: true },
@@ -371,7 +384,8 @@ export async function financeApi(c: Context, path: string) {
       }
       if (kind === "groups") {
         const p = z.object({ q }).strict().parse(query(c));
-        return groupViews(tx, p.q);
+        const sees = await groupVisibility(tx, a);
+        return (await groupViews(tx, p.q)).map((g) => privateTotals(g, sees));
       }
       if (kind === "members") {
         const p = pageSchema
@@ -396,6 +410,9 @@ export async function financeApi(c: Context, path: string) {
         };
       }
       const p = querySchema.parse(query(c));
+      // Filtering by a group would total its money, so it needs the same access.
+      if (p.group_id && !(await groupVisibility(tx, a))(p.group_id))
+        throw AppError.forbidden();
       const where: Prisma.TransactionWhereInput = {
         kind: p.kind,
         memberId: p.member_id,

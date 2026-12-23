@@ -24,6 +24,8 @@ function matches(row: Row, where: Where, relations: Relations): boolean {
     if (!isPlain(value)) return (row[key] ?? null) === value;
     if ("in" in value) return (value.in as unknown[]).includes(row[key]);
     if ("not" in value) return row[key] !== value.not;
+    if ("contains" in value)
+      return String(row[key]).includes(String(value.contains ?? ""));
     // A compound unique key such as transactionId_memberId.
     if (key.includes("_")) return matches(row, value, relations);
     throw new Error(`Unsupported filter on ${key}`);
@@ -55,6 +57,12 @@ const sum = (rows: Row[]) =>
         new Prisma.Decimal(0),
       )
     : null;
+
+/** Like Prisma's select: only the named fields come back. */
+const pick = (row: Row, select?: Record<string, unknown>) =>
+  select
+    ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]]))
+    : row;
 
 export function table(
   rows: Row[],
@@ -102,6 +110,7 @@ export function table(
         orderBy?: Order | Order[];
         skip?: number;
         take?: number;
+        select?: Record<string, unknown>;
       } = {},
     ) =>
       sorted(filtered(query.where), query.orderBy)
@@ -109,7 +118,7 @@ export function table(
           query.skip ?? 0,
           query.take === undefined ? undefined : (query.skip ?? 0) + query.take,
         )
-        .map(view),
+        .map((row) => pick(view(row), query.select)),
     count: async ({ where }: { where?: Where } = {}) => filtered(where).length,
     create: async ({ data }: { data: Row }) => view(insert(data)),
     createMany: async ({ data }: { data: Row[] }) => {

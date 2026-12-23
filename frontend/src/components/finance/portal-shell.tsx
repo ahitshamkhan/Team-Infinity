@@ -13,6 +13,7 @@ import {
   Plus,
   Home,
   Scale,
+  ListChecks,
   Inbox,
   Layers3,
   LayoutDashboard,
@@ -76,10 +77,12 @@ const admin = [
   { href: "/admin/members", title: "Manage members", icon: Users },
   { href: "/admin/groups", title: "Manage groups", icon: Layers3 },
   { href: "/admin/roles", title: "Roles", icon: UserCog },
+  { href: "/group-approvals", title: "Group approvals", icon: ListChecks },
   { href: "/admin/audit", title: "Audit history", icon: ShieldCheck },
 ];
 const groupAdminMenu = [
   { href: "/managed-groups", title: "Groups I manage", icon: Layers3 },
+  { href: "/group-approvals", title: "Group approvals", icon: ListChecks },
 ];
 export function PortalShell({
   children,

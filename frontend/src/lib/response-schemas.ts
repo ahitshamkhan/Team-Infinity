@@ -7,8 +7,8 @@ const group = z
     id,
     code: z.string(),
     name: z.string(),
-    contribution: amount,
-    expenditure: amount,
+    contribution: amount.nullable(),
+    expenditure: amount.nullable(),
     member_count: z.number().int().nonnegative(),
     version: z.number().int(),
     team_lead: person.nullable(),
@@ -201,6 +201,7 @@ const notification = z
       "feedback_new",
       "feedback_reply",
       "role_update",
+      "group_record",
     ]),
     title: z.string(),
     body: z.string(),
@@ -335,6 +336,66 @@ const expenseMoney = z
     ),
   })
   .strict();
+const groupRecord = z
+  .object({
+    id,
+    group_id: id,
+    group_name: z.string(),
+    kind: z.enum(["deposit", "purchase"]),
+    member_id: id.nullable(),
+    member_name: z.string().nullable(),
+    title: z.string(),
+    amount,
+    business_date: z.string(),
+    note: z.string(),
+    status: z.enum([
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled",
+      "replaced",
+      "voided",
+    ]),
+    version: z.number().int(),
+    created_at: z.string(),
+    created_by_name: z.string(),
+    decided_by_name: z.string().nullable(),
+    decided_at: z.string().nullable(),
+    decision_note: z.string().nullable(),
+    replaces_id: id.nullable(),
+    pending_change_id: id.nullable(),
+    paid_by: z.array(
+      z.object({ member_id: id, name: z.string(), amount }).strict(),
+    ),
+    shares: z.array(
+      z.object({ member_id: id, name: z.string(), share: amount }).strict(),
+    ),
+    can_edit: z.boolean(),
+    can_cancel: z.boolean(),
+    can_request_change: z.boolean(),
+    can_decide: z.boolean(),
+    can_void: z.boolean(),
+  })
+  .strict();
+const groupRecords = z
+  .object({
+    group_id: id,
+    money: amount,
+    can_add: z.boolean(),
+    members: z.array(person),
+    balances: z.array(
+      z
+        .object({
+          member_id: id,
+          name: z.string(),
+          current: z.boolean(),
+          ...figures,
+        })
+        .strict(),
+    ),
+    records: z.array(groupRecord),
+  })
+  .strict();
 export function parseResponse(
   path: string,
   method: string,
@@ -450,6 +511,11 @@ export function parseResponse(
   else if (route === "/admin/balances") schema = adminBalances;
   else if (/^\/admin\/expenses\/[^/]+\/split$/.test(route))
     schema = expenseMoney;
+  else if (/^\/groups\/[^/]+\/records$/.test(route))
+    schema = method === "GET" ? groupRecords : groupRecord;
+  else if (/^\/group-records\/[^/]+(\/(cancel|decide|void))?$/.test(route))
+    schema = groupRecord;
+  else if (route === "/group-approvals") schema = page(groupRecord);
   else if (route === "/group-admin/groups") schema = z.array(managedGroup);
   else if (route === "/admin/feedback") schema = page(adminFeedback);
   else if (/^\/admin\/feedback\/[^/]+\/update$/.test(route))

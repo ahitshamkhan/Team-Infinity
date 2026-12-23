@@ -43,6 +43,7 @@ async function PreviewContent({
     "/managed-groups": "managed-groups",
     "/balance": "my-balance",
     "/admin/balances": "member-balances",
+    "/group-approvals": "group-approvals",
   };
   const detail =
     segments.length === 2 &&

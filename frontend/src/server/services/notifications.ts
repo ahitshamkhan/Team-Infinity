@@ -21,7 +21,8 @@ export type NotificationType =
   | "extension_request"
   | "feedback_new"
   | "feedback_reply"
-  | "role_update";
+  | "role_update"
+  | "group_record";
 export interface NewNotification {
   userId: string;
   type: NotificationType;

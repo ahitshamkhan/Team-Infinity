@@ -15,6 +15,8 @@ import type {
   FeedbackView,
   NoticeView,
   FundsData,
+  GroupRecordsView,
+  GroupRecordView,
   GroupView,
   ManagedGroupView,
   MemberView,
@@ -53,6 +55,7 @@ export const initialQuery: ViewQuery = {
   entityId: "",
   auditFrom: "",
   auditTo: "",
+  approvalsView: "pending",
 };
 export function transactionQuery(
   screen: Screen,
@@ -90,6 +93,7 @@ const screensWithoutFunds: Screen[] = [
   "managed-groups",
   "my-balance",
   "member-balances",
+  "group-approvals",
 ];
 const NO_ADMIN_ACCESS = "You do not have administrator access to this page.";
 const NO_GROUP_ADMIN_ACCESS = "Only group admins can open this page.";
@@ -272,7 +276,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
         )
           throw new ApiError(NO_ADMIN_ACCESS, 403, "FORBIDDEN");
         if (
-          screen === "managed-groups" &&
+          (screen === "managed-groups" || screen === "group-approvals") &&
           profile.role !== "admin" &&
           profile.admin_role !== "group"
         )
@@ -294,6 +298,12 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
         })) {
           if (v) audit.set(k, v);
         }
+        const groupList = read<GroupView[]>("/groups");
+        const groupVisible = groupList.then(
+          (list) =>
+            screen !== "group-detail" ||
+            list.find((g) => g.id === id)?.contribution != null,
+        );
         const [
           summary,
           members,
@@ -315,12 +325,19 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           managedGroups,
           myBalance,
           adminBalances,
+          approvals,
+          groupRecords,
         ] = await Promise.all([
           read<SummaryView>("/finance/summary"),
           read<PageResult<MemberView>>("/members?page_size=100"),
-          read<GroupView[]>("/groups"),
-          read<PageResult<TransactionView>>(
-            `/transactions?${transactionQuery(screen, id, query)}`,
+          groupList,
+          // A group whose money is private has no history to ask for.
+          groupVisible.then((visible) =>
+            visible
+              ? read<PageResult<TransactionView>>(
+                  `/transactions?${transactionQuery(screen, id, query)}`,
+                )
+              : blankPage<TransactionView>(),
           ),
           admin && screen === "approvals"
             ? read<PageResult<RegistrationView>>(
@@ -396,6 +413,18 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
           admin && screen === "member-balances"
             ? read<AdminBalancesView>("/admin/balances")
             : Promise.resolve(undefined),
+          screen === "group-approvals"
+            ? read<PageResult<GroupRecordView>>(
+                `/group-approvals?view=${query.approvalsView}&page=${query.page}&page_size=25`,
+              )
+            : Promise.resolve(undefined),
+          screen === "group-detail" && id
+            ? groupVisible.then((visible) =>
+                visible
+                  ? read<GroupRecordsView>(`/groups/${id}/records`)
+                  : undefined,
+              )
+            : Promise.resolve(undefined),
         ]);
         if (screen === "member-detail" && id) {
           const detail = await read<MemberView>(`/members/${id}`);
@@ -432,6 +461,8 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
               managedGroups,
               myBalance,
               adminBalances,
+              approvals,
+              groupRecords,
             },
           };
           readCacheSet(
@@ -492,6 +523,7 @@ export function Workspace({ screen, id }: { screen: Screen; id?: string }) {
     view === "member" &&
     (screen === "admin" ||
       screen === "managed-groups" ||
+      screen === "group-approvals" ||
       path.startsWith("/admin"));
   useEffect(() => {
     if (hideAdmin) router.replace("/overview");

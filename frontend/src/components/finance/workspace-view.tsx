@@ -19,6 +19,7 @@ import {
   Coins,
 } from "lucide-react";
 import type {
+  ApprovalsTab,
   Audience,
   FeedbackStatus,
   PreviewAudience,
@@ -78,6 +79,7 @@ import {
   MyBalanceCard,
   MyBalanceScreen,
 } from "./balance-screens";
+import { GroupApprovalsScreen, GroupRecordsSection } from "./group-records";
 
 const blankNotices = { items: [], total: 0, page: 1, page_size: 25 };
 export type ViewQuery = {
@@ -93,6 +95,7 @@ export type ViewQuery = {
   entityId: string;
   auditFrom: string;
   auditTo: string;
+  approvalsView: ApprovalsTab;
 };
 export function WorkspaceView({
   screen,
@@ -209,19 +212,21 @@ export function WorkspaceView({
                             ? "What you have left, or need to pay, after your share of team purchases."
                             : screen === "member-balances"
                               ? "What every member has left or needs to pay."
-                              : screen === "members" ||
-                                  screen === "manage-members"
-                                ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
-                                : screen === "groups" ||
-                                    screen === "manage-groups"
-                                  ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
-                                  : screen === "approvals"
-                                    ? "Review verified applicants and link each approved account to one authorized roster member."
-                                    : screen === "audit"
-                                      ? "Trace account, roster and financial changes. Audit records cannot be edited here."
-                                      : screen === "account"
-                                        ? "Manage your password and sessions securely."
-                                        : "Shared financial records, with original attribution and a traceable correction history.";
+                              : screen === "group-approvals"
+                                ? "Deposits and purchases that team leads sent for approval."
+                                : screen === "members" ||
+                                    screen === "manage-members"
+                                  ? "Current roster assignments and active contributions. Expenses never reduce individual contributions."
+                                  : screen === "groups" ||
+                                      screen === "manage-groups"
+                                    ? "Ten technical groups, one collective fund. Historical attribution stays with each transaction."
+                                    : screen === "approvals"
+                                      ? "Review verified applicants and link each approved account to one authorized roster member."
+                                      : screen === "audit"
+                                        ? "Trace account, roster and financial changes. Audit records cannot be edited here."
+                                        : screen === "account"
+                                          ? "Manage your password and sessions securely."
+                                          : "Shared financial records, with original attribution and a traceable correction history.";
   const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
   const karachi = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", {
@@ -381,6 +386,8 @@ export function WorkspaceView({
       )}
     </section>
   );
+  // The server sends null totals for a group whose money is private to you.
+  const privateGroup = group?.contribution === null;
   const groupMembers = data.members.filter(
     (m) => m.current_group.id === group?.id,
   );
@@ -417,7 +424,7 @@ export function WorkspaceView({
         filters={query.filters}
         onChange={(filters) => update({ filters })}
         members={data.members}
-        groups={data.groups}
+        groups={data.groups.filter((g) => g.contribution !== null)}
         fixedKind={kind}
         fixedMember={screen === "member-detail" ? id : undefined}
         fixedGroup={screen === "group-detail" ? id : undefined}
@@ -594,7 +601,7 @@ export function WorkspaceView({
           </div>
           <Panel
             title="Group finance"
-            description="Historical contributions and expenditure, with no group budgets or expense shares."
+            description="Contributions and expenditure in the team fund. Each group's totals are private to that group."
           >
             <GroupTable groups={data.groups} href={href} />
           </Panel>
@@ -788,7 +795,10 @@ export function WorkspaceView({
               {[
                 {
                   label: "Historical group contributions",
-                  value: money(group.contribution),
+                  value:
+                    group.contribution === null
+                      ? "Private"
+                      : money(group.contribution),
                   note: "Active deposits attributed at recording",
                   icon: ArrowDown,
                   tone: "green" as const,
@@ -796,7 +806,10 @@ export function WorkspaceView({
                 },
                 {
                   label: "Historical group expenditure",
-                  value: money(group.expenditure),
+                  value:
+                    group.expenditure === null
+                      ? "Private"
+                      : money(group.expenditure),
                   note: "Active expenses assigned to this group",
                   icon: ReceiptText,
                   tone: "orange" as const,
@@ -813,13 +826,15 @@ export function WorkspaceView({
                   value: lastExpense
                     ? displayDate(lastExpense.business_date)
                     : "—",
-                  note: lastExpense
-                    ? lastExpense.title || "Expense"
-                    : filtered
-                      ? "clear history filters to see"
-                      : isZero(group.expenditure)
-                        ? "none yet"
-                        : "not in the latest records",
+                  note: privateGroup
+                    ? "private"
+                    : lastExpense
+                      ? lastExpense.title || "Expense"
+                      : filtered
+                        ? "clear history filters to see"
+                        : isZero(group.expenditure ?? "0")
+                          ? "none yet"
+                          : "not in the latest records",
                   icon: Clock,
                   tone: "grey" as const,
                 },
@@ -846,8 +861,26 @@ export function WorkspaceView({
                 </section>
               ))}
             </div>
+            {data.groupRecords?.group_id === group.id && (
+              <GroupRecordsSection
+                data={data.groupRecords}
+                preview={preview}
+                onSaved={saved}
+              />
+            )}
             <div className="mb-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
-              <div className="min-w-0">{history}</div>
+              <div className="min-w-0">
+                {privateGroup ? (
+                  <Panel title="Transaction history">
+                    <EmptyState
+                      title="Private"
+                      description="Only this group, its group admin and the super admin can see its money."
+                    />
+                  </Panel>
+                ) : (
+                  history
+                )}
+              </div>
               <Panel title="Current group members">
                 {groupMembers.length ? (
                   <ul className="px-3.5 pb-4">
@@ -861,9 +894,11 @@ export function WorkspaceView({
                           <span className="min-w-0 flex-1 text-[15px] font-bold break-words">
                             {m.name}
                           </span>
-                          <span className="text-[15px] text-brand-ink">
-                            <MoneyText value={m.contribution} />
-                          </span>
+                          {!privateGroup && (
+                            <span className="text-[15px] text-brand-ink">
+                              <MoneyText value={m.contribution} />
+                            </span>
+                          )}
                         </Link>
                       </li>
                     ))}
@@ -987,6 +1022,19 @@ export function WorkspaceView({
           onPage={(page) => update({ page })}
         />
       )}
+      {(admin || groupAdmin) &&
+        screen === "group-approvals" &&
+        data.approvals && (
+          <GroupApprovalsScreen
+            data={data.approvals}
+            tab={query.approvalsView}
+            page={query.page}
+            href={href}
+            preview={preview}
+            onView={(approvalsView, page) => update({ approvalsView, page })}
+            onSaved={saved}
+          />
+        )}
       {admin && screen === "member-balances" && data.adminBalances && (
         <MemberBalancesScreen data={data.adminBalances} preview={preview} />
       )}
@@ -1023,6 +1071,7 @@ export function WorkspaceView({
         screen !== "extensions" &&
         screen !== "my-balance" &&
         screen !== "member-balances" &&
+        screen !== "group-approvals" &&
         history}
       {screen === "approvals" && admin && (
         <Panel title="Registrations and account access">

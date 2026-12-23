@@ -726,6 +726,9 @@ export async function removeMember(
       tx.extensionRequest.count({ where: { memberId: id } }),
       tx.expensePayer.count({ where: { memberId: id } }),
       tx.expenseSplitMember.count({ where: { memberId: id } }),
+      tx.groupRecord.count({ where: { memberId: id } }),
+      tx.groupRecordPayer.count({ where: { memberId: id } }),
+      tx.groupRecordShare.count({ where: { memberId: id } }),
     ]);
     await clearTeamLead(tx, a.user, id, requestId);
     const memberDeleted = history.every((count) => count === 0);
